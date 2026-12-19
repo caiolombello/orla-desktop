@@ -2,11 +2,11 @@
     "KPlugin": {
         "Id": "org.caiodock.dock",
         "Name": "Orla Dock",
-        "Description": "A customizable native dock for KDE Plasma — Orla Desktop alpha",
-        "Description[pt_BR]": "Um dock nativo e personalizável para KDE Plasma — Orla Desktop alpha",
+        "Description": "A customizable native dock for KDE Plasma — Orla Desktop beta",
+        "Description[pt_BR]": "Um dock nativo e personalizável para KDE Plasma — Orla Desktop beta",
         "Icon": "preferences-desktop-launch-feedback",
         "Category": "Application Launchers",
-        "Version": "0.2.11",
+        "Version": "0.3.0-beta.1",
         "License": "MIT",
         "Authors": [
             {

@@ -147,7 +147,7 @@ class UpdateScriptTests(unittest.TestCase):
         self.assertEqual(self.read(engine, "panelCreations"), 0)
         self.assertEqual(self.read(engine, "messages"), [])
 
-    def test_only_new_cc_gets_general_trio_write_reload_and_readback(self):
+    def test_only_new_cc_gets_role_and_no_duplicate_search_write_reload_and_readback(self):
         plan = update_plan(); engine = self.engine(plan)
         before = self.preserved_snapshot(engine)
         result = engine.evaluate(self.source(plan))
@@ -155,10 +155,10 @@ class UpdateScriptTests(unittest.TestCase):
         self.assertEqual(self.preserved_snapshot(engine), before)
         self.assertEqual(self.read(engine, "configWrites"),
             [dict(id=102, group=["OrlaManagedUpdate"], key="token", value=plan["planId"])]
-            + [dict(id=102, group=["General"], key=key, value=value) for key,value in CONFIG.items()])
+            + [dict(id=102, group=["General"], key=key, value=value) for key,value in dict(CONFIG, showSearch=False).items()])
         self.assertEqual(self.read(engine, "configReads"),
             [dict(id=102, group=["OrlaManagedUpdate"], key="token")]
-            + [dict(id=102, group=["General"], key=key) for key in CONFIG])
+            + [dict(id=102, group=["General"], key=key) for key in dict(CONFIG, showSearch=False)])
         self.assertEqual(self.read(engine, "configReloads"), [102])
         self.assertEqual(self.read(engine, "panelWrites"), [])
         self.assertEqual(self.read(engine, "managed.items[5].values['OrlaManagedUpdate/token']"), plan["planId"])
@@ -258,7 +258,7 @@ class UpdateScriptTests(unittest.TestCase):
                 self.assert_no_pre_mutation(engine)
 
     def test_missing_each_written_boolean_fails_opposite_default_readback(self):
-        for key in CONFIG:
+        for key in dict(CONFIG, showSearch=False):
             with self.subTest(key=key):
                 plan = update_plan(); engine = self.engine(plan)
                 engine.evaluate("ignoredWriteKey=" + json.dumps(key))

@@ -281,6 +281,57 @@ runpy.run_path(sys.argv[0],run_name='__main__')
         with self.assertRaises(install.InstallError):
             self.put()
 
+    def test_btrfs_renumbering_requires_same_volume_subvolume_and_generation(self):
+        # Synthetic Linux ABI. No Btrfs mount or privileged operations needed.
+        def statfs(fd, result):
+            install.ctypes.cast(result, install.ctypes.POINTER(install.ctypes.c_long))[0] = 0x9123683e
+            return 0
+
+        def query(fd, request, buf, mutate):
+            if request == 0x8400941f:
+                buf[16:32] = b'a' * 16
+            elif request == 0x81f8943c:
+                buf[0] = 5
+                buf[296:312] = b'b' * 16
+            else:
+                self.assertEqual(request, 0x80087601)
+                buf[0] = 7
+            return 0
+
+        pin = install._dirpin
+        with patch.object(install.os, 'uname', return_value=mock.Mock(machine='x86_64')), \
+                patch.object(install.ctypes, 'CDLL') as libc, \
+                patch.object(install.fcntl, 'ioctl', side_effect=query) as ioctl, \
+                install._directory(self.home) as fd:
+            libc.return_value.fstatfs.side_effect = statfs
+            original = pin(os.fstat(fd))
+            expected = install._persistent_pin(fd)
+            self.assertEqual(expected[:5], ['btrfs-fd-0.1', '61' * 16, 5, '62' * 16, 7])
+            with patch.object(install, '_dirpin', side_effect=lambda info: [info.st_dev + 2, *pin(info)[1:]]):
+                self.assertEqual(install._persistent_pin(fd, expected), expected)
+                self.assertNotEqual(install._persistent_pin(fd, original), original)
+                for index in range(1, len(expected)):
+                    changed = list(expected)
+                    changed[index] = '00' * 16 if index in (1, 3) else changed[index] + 1
+                    with self.assertRaisesRegex(install.InstallError, 'parent_drift'):
+                        install._check_parents({str(self.home): changed})
+                ioctl.side_effect = OSError('unavailable')
+                with self.assertRaises(OSError):
+                    install._check_parents({str(self.home): expected})
+
+    def test_file_proof_and_content_checked_on_same_descriptor(self):
+        self.put()
+        path = self.paths.base / 'tools/install.py'
+        saved = install._persistent_pin
+        def different_inode(fd, expected=None):
+            result = saved(fd, expected)
+            if os.fstat(fd).st_ino == path.stat().st_ino:
+                result[-4] += 1
+            return result
+        with patch.object(install, '_persistent_pin', side_effect=different_inode):
+            with self.assertRaisesRegex(install.InstallError, 'file_drift'):
+                install.status(self.paths)
+
     def test_file_mode_hash_and_owned_directory_identity_drift_are_refused(self):
         self.put()
         path = self.paths.base / 'versions' / self.sha / 'LICENSE'

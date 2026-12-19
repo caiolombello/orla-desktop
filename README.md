@@ -4,21 +4,23 @@
 
 **A personal dock for KDE Plasma, with a calm coastal identity and room to grow.**
 
-Orla Dock is an open-source Plasma applet for pinning applications, switching between open windows, and keeping a few useful tools close by. It is an early alpha: the dock works today. The source checkout also has experimental components for an optional menu bar, launcher, and first Control Center slice; full integration, notification surfaces, and several integrations remain planned.
+Orla Dock is an open-source KDE Plasma applet for pinning apps, switching windows and tracking activities. The **0.3.0-beta.1 public beta** includes the optional Pomodoro island, Downloads stack and unread counts for supported apps. The bar, launcher and Workspace layout tools remain experimental source components.
 
 > [Project website](https://caiolombello.github.io/orla-desktop/) · [Português brasileiro](README.pt-BR.md) · [Roadmap](ROADMAP.md) · [Brand guide](docs/brand.md)
 
 The source checkout includes an [experimental standalone launcher](launcher/README.md) for local applications and calculations, built separately with C++/Qt/KF6. A current local check on one Plasma 6.7.5/Wayland screen verified Ctrl+Alt+Meta+O activation, search, Down selection and Escape returning focus to the same test window. Application dispatch, real AI providers and multiple monitors remain unqualified. The Source includes [reversible Meta assignment to Orla Search](launcher/README.md), opt-in with recovery of the previous configuration; the focus baseline records readiness limits. The optional AI compatibility panel does not authenticate or generate responses; later experimental source adds an opt-in Ollama text panel whose real-provider behavior remains unqualified. See the [AI source validation](docs/validation/ai-provider-source.md).
 
-[Menu Orla](bar/README.md) is the experimental optional bar applet. The source layout helper composes it with KDE Global Menu, spacer, native tray and clock widgets through a macOS-inspired top-bar preset. It requires **Plasma 6.7.5**, explicit service/monitor/panel choices and a reviewed plan. `layout disable` removes only the owned Orla bar; `layout restore` restores the original layout from verified backups. The independent dock remains available in dock-only mode. A local check with the unmodified helper passed apply, owned-bar disable, normal original-layout restore and reapply on one Plasma 6.7.5/Wayland screen at DPR 2. Other environments, multiple monitors and full bar acceptance remain open; see the [bar guide](bar/README.md) for commands and limits. Rapid Plasma shutdown/restart has previously exposed intermittent crashes; the startup-rate guard does not resolve that separate experimental risk. The launcher, bar and managed-layout helper are excluded from the published 0.2.5–0.2.10 assets, which remain unchanged.
+[Menu Orla](bar/README.md) is the experimental optional bar applet. The source layout helper composes it with KDE Global Menu, spacer, native tray and clock widgets through a macOS-inspired top-bar preset. It requires **Plasma 6.7.5 or 6.8.4**, explicit service/monitor/panel choices and a reviewed plan. `layout disable` removes only the owned Orla bar; `layout restore` restores the original layout from verified backups. The independent dock remains available in dock-only mode. A local check with the unmodified helper passed apply, owned-bar disable, normal original-layout restore and reapply on one Plasma 6.7.5/Wayland screen at DPR 2. The [isolated 6.8.4 cycle](docs/validation/beta-readiness.md) exercised composition and recovery on two virtual displays. Physical multi-monitor testing remains open, see the [bar guide](bar/README.md) for commands and limits. Rapid Plasma shutdown/restart has previously exposed intermittent crashes; the startup-rate guard does not resolve that separate experimental risk. The launcher, bar and managed-layout helper are excluded from the published 0.2.5–0.2.10 assets, which remain unchanged.
 
 The product direction is an optional Orla composition that can replace explicitly selected KDE panels while preserving a recoverable original layout. Dock Auto Hide is configured in Plasma's panel settings; the layout helper preserves the independent dock. The Source checkout now has an experimental shared bar Control Center and reversible Meta activation for Orla Search; complete native qualification and a marketplace of opt-in project modules remain roadmap work. Local project adapters are off by default; their current state-file integration is separate from a future plugin marketplace.
 
-The release bundle includes an [experimental update-check CLI](docs/updates.md). It checks official stable/beta releases only when invoked, compares an explicit version, and reports network failures separately. Run it from the extracted bundle; the `.plasmoid` alone has no CLI or update UI. Caching and installation recovery remain planned.
+The release bundle includes an [experimental update-check CLI](docs/updates.md). It checks official stable/beta releases only when invoked, compares an explicit version, and reports network failures separately. Run it from the extracted bundle; the `.plasmoid` alone has no CLI or update UI. In a source checkout, `python3 scripts/orla.py updates desktop` opens the update window with local history, explicit installation and rollback. To inspect managed panel configuration without contacting Plasma, use `python3 scripts/orla.py layout status --offline`.
 
-The alpha prerelease ZIP includes the experimental local Steam inventory CLI. It reads bounded library metadata from explicitly supplied roots and reports partial/unknown states; it does not launch games, access an account or prove ownership. Dock search/favorites and real Steam validation remain planned. The 0.2.5 release assets remain unchanged and do not include it. The 0.2.6–0.2.10 ZIPs bundle this CLI; the standalone `.plasmoid` has no CLI. See the [Steam guide](docs/steam.md).
+The beta ZIP includes the experimental local Steam inventory CLI. It reads bounded library metadata from explicitly supplied roots and reports partial/unknown states; it does not launch games, access an account or prove ownership. Dock search/favorites and real Steam validation remain planned. The 0.2.5 release assets remain unchanged and do not include it. The 0.2.6–0.2.10 ZIPs bundle this CLI; the standalone `.plasmoid` has no CLI. See the [Steam guide](docs/steam.md).
 
 ## What works today
+
+See [beta changes, upgrade instructions and limitations](docs/validation/release-0.3.0-beta.1.md). Use the new ZIP to upgrade from 0.2.11. Use the same helper for rollback.
 
 Alpha 0.2.11 brings the dock closer to macOS. `scripts/macos_look.py apply` sets, and `restore` undoes, the frosted Orla Plasma theme, the Orla window decoration, a macOS-style app switcher and minimize effect, macOS-style notification banners with a Notification Center (the optional [Orla Notifications](docs/macos-look.md#notificações) applet, which replaces KDE's notification applet in the tray so popups are never doubled) and a sparser tray. The Control Center gains a macOS-style grid, power profiles, Wi-Fi networks and paired Bluetooth devices; the dock adds an optional Trash and a Now Playing card with cover and progress. See the [changelog](CHANGELOG.md) and the [0.2.11 validation record](docs/validation/release-0.2.11.md).
 
@@ -71,19 +73,19 @@ sudo dnf install kf6-kpackage
 sudo dnf install python3-pyside6 systemd
 ```
 
-The current validation baseline is Fedora 44, Plasma 6.7.5, Qt 6.11.2, and Wayland. Other distributions, Plasma versions, X11 sessions, and multi-monitor behavior still need validation.
+Local validation includes Fedora 44 with Plasma 6.7.5 and Fedora 45 with Plasma 6.8.4 on Wayland. See the [scope and limits](docs/validation/beta-readiness.md) for each component.
 
 ## Install a release
 
-These commands target the [0.2.11 alpha prerelease](https://github.com/caiolombello/orla-desktop/releases/tag/v0.2.11). Download its release `.zip`, verify its checksum using the published `SHA256SUMS`, and extract it. The bundle contains the helper and applet archive together:
+These commands target the [0.3.0-beta.1 prerelease](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0-beta.1). Download its release `.zip`, verify its checksum using the published `SHA256SUMS`, and extract it. The bundle contains the helper and applet archive together:
 
 ```bash
 cd ~/Downloads
 sha256sum --ignore-missing -c SHA256SUMS
-unzip orla-dock-0.2.11.zip
-cd orla-dock-0.2.11
+unzip orla-dock-0.3.0-beta.1.zip
+cd orla-dock-0.3.0-beta.1
 python3 scripts/orla.py doctor
-python3 scripts/orla.py install orla-dock-0.2.11.plasmoid
+python3 scripts/orla.py install orla-dock-0.3.0-beta.1.plasmoid
 ```
 
 Project integrations are off by default. To explicitly enable the bundled experimental adapters, add `--with-integrations` to the install command. Plain install/upgrade preserves any existing integration mapping and saved preferences without enabling new adapters. When its dependencies are available, the new helper registers theme-file import independently; its service starts only after you choose a file. `doctor` reports optional dependencies separately. A failed D-Bus refresh reports a warning while preserving the installed dock; reinstall retries the refresh. The helper does not need administrator access. After installation, add **Orla Dock** from Plasma's Add Widgets interface. Keep the extracted directory if you may want to run the helper again.
@@ -95,7 +97,7 @@ git clone https://github.com/caiolombello/orla-desktop.git
 cd orla-desktop
 python3 scripts/orla.py doctor
 python3 scripts/orla.py build
-python3 scripts/orla.py install dist/orla-dock-0.2.11.plasmoid
+python3 scripts/orla.py install dist/orla-dock-0.3.0-beta.1.plasmoid
 ```
 
 The CLI also accepts `build --output-dir DIR`. This changes only
@@ -138,7 +140,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. For securi
 
 ## Project status
 
-Orla Desktop is an alpha project. The current component keeps the existing Plasma package identifier `org.caiodock.dock` and D-Bus service `org.caiodock.Integrations` to preserve existing installations and settings. The name shown to users is Orla Dock; these internal identifiers are compatibility details.
+Orla Dock is in public beta. The current component keeps the existing Plasma package identifier `org.caiodock.dock` and D-Bus service `org.caiodock.Integrations` to preserve existing installations and settings. The name shown to users is Orla Dock; these internal identifiers are compatibility details.
 
 Manual dock profiles and widget organization are the partial P1/C1 increment shipped in 0.2.5. Version 0.2.6 added the first paste-only experimental theme consumer and bundled the experimental Steam CLI. The 0.2.7 ZIP carries that CLI forward and adds one opt-in in-dock Pomodoro focus-or-break completion notice. The 0.2.8 alpha release adds explicit profile associations for the current Activity or virtual desktop; P2 remains partial, W1 is unstarted, and native context behavior remains unqualified. The 0.2.9 alpha published the first optional Control Center slice; 0.2.10 adds direct audio, brightness, Do Not Disturb and microphone controls, a unified visual system, drag reordering, appearance presets, opt-in automatic profiles, virtual-desktop switching and an experimental add-on host. CC1 remains partial and native behavior is qualified only on one session. The native panel and system-notification behavior also remain unqualified. The system battery reader and player selection/control increment shipped in 0.2.4; the full B1/M1 milestones remain open for hardware and real-client qualification. Full native qualification of the optional macOS-inspired bar, shared bar Control Center, complete Raycast-like launcher integration, AI authentication/inference and selected-text workflow, HUD/island and broader notifications, Spotify artwork/progress/client opening, Steam dock integration, per-monitor context behavior, Activity switching, automatic updates, and fuller project integrations are roadmap items. A stable theme contract, gallery, public extension SDK, independently sold addons, and optional AI integrations are also planned.
 

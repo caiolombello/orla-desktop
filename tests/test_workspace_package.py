@@ -67,7 +67,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(manifest["component"], "workspace")
         self.assertEqual(manifest["version"], "0.2.9")
         self.assertEqual(manifest["commit"], COMMIT)
-        self.assertEqual(manifest["runtime"], {"pythonMinimum": "3.10", "pysideMinimum": "6.11", "qtMinimum": "6.11", "plasmaExact": "6.7.5"})
+        self.assertEqual(manifest["runtime"], {"pythonMinimum": "3.10", "pysideMinimum": "6.11", "qtMinimum": "6.11", "plasmaExact": ["6.7.5", "6.8.4"]})
         self.assertEqual(manifest["files"], [dict(path=name, size=len(self.expected[name]), mode=0o644, sha256=hashlib.sha256(self.expected[name]).hexdigest()) for name in sorted(PAYLOAD)])
 
     def verify(self, data, *, sha=None, commit=COMMIT):
@@ -106,6 +106,20 @@ class PackageTests(unittest.TestCase):
             for info, data in rows:
                 archive.writestr(info, data)
         return output.getvalue()
+
+    def test_legacy_runtime_and_explicit_composition_versions(self):
+        from scripts import panel_layout
+        self.assertEqual(tuple(bundle.RUNTIME["plasmaExact"]), panel_layout.SUPPORTED_PLASMA)
+
+        def runtime(rows, versions):
+            for index, (info, data) in enumerate(rows):
+                if info.filename == "manifest.json":
+                    value = json.loads(data)
+                    value["runtime"]["plasmaExact"] = versions
+                    rows[index] = (info, json.dumps(value).encode())
+        old = self.verify(self.rewrite(lambda rows: runtime(rows, "6.7.5")))
+        self.assertEqual(old["manifest"]["runtime"], bundle.LEGACY_RUNTIME)
+        self.assert_rejected(self.rewrite(lambda rows: runtime(rows, ["6.8.3"])), "invalid_manifest")
 
     def test_archive_rejects_nonexact_names_duplicates_and_missing_members(self):
         def rename(rows, name):

@@ -4,23 +4,25 @@
 
 **Um dock pessoal para o KDE Plasma, com identidade costeira e espaço para crescer.**
 
-O Orla Dock é um applet de código aberto para fixar aplicativos, alternar entre janelas abertas e manter algumas ferramentas por perto. Ainda está em alpha: o dock funciona hoje. O checkout de código também tem componentes experimentais para menu da barra, launcher e uma primeira fatia da Central de Controle; integração completa, apresentações de notificação e várias integrações continuam planejadas.
+O Orla Dock é um applet de código aberto para fixar aplicativos, alternar entre janelas e acompanhar atividades no KDE Plasma. A **beta 0.3.0-beta.1** inclui a ilha opcional do Pomodoro, a pilha de Downloads e contadores nos ícones de aplicativos compatíveis. A barra, o launcher e a composição do Workspace continuam experimentais e são distribuídos pelo código-fonte.
 
 > [Site do projeto](https://caiolombello.github.io/orla-desktop/) · [English](README.md) · [Roadmap](ROADMAP.md) · [Guia de identidade](docs/brand.md)
 
 O checkout inclui um [launcher independente experimental](launcher/README.md) para aplicativos e cálculos locais, compilado separadamente com C++/Qt/KF6. Uma verificação local atual em uma tela Plasma 6.7.5/Wayland comprovou ativação por Ctrl+Alt+Meta+O, busca, seleção com ↓ e Escape retornando o foco à mesma janela de teste. Execução de aplicativos, provedores reais de IA e vários monitores continuam sem qualificação. O Source inclui [atribuição reversível de Meta ao Orla Search](launcher/README.md), opt-in e com recuperação da configuração anterior; o baseline de foco mantém limites de prontidão registrados. O painel opcional de compatibilidade com IA não autentica nem gera respostas; o Source experimental posterior acrescenta um painel de texto Ollama opt-in, cujo comportamento com provedor real continua sem qualificação. Veja a [validação Source de IA](docs/validation/ai-provider-source.md).
 
-O [Menu Orla](bar/README.md) é o applet experimental da barra opcional. O helper de layout no Source compõe esse menu com Menu Global, espaçador, bandeja nativa e relógio KDE em um preset inspirado no macOS. Exige **Plasma 6.7.5**, escolhas explícitas de serviço/monitor/painéis e revisão do plano. `layout disable` remove somente a barra Orla própria; `layout restore` recupera o layout original a partir de backups verificados. O dock independente continua disponível no modo dock-only. Uma verificação local com o helper sem modificações aprovou aplicar, desativar a barra própria, restaurar normalmente o layout original e reaplicar em uma tela Plasma 6.7.5/Wayland com DPR 2. Outros ambientes, vários monitores e o aceite completo da barra continuam abertos; veja os [comandos e limites](bar/README.md). Desligamentos/reinícios rápidos do Plasma já expuseram crashes intermitentes; a proteção contra o limite de partidas não resolve esse risco experimental separado. Launcher, barra e helper de layout ficam fora dos assets publicados 0.2.5–0.2.10, que permanecem inalterados.
+O [Menu Orla](bar/README.md) é o applet experimental da barra opcional. O helper de layout no Source compõe esse menu com Menu Global, espaçador, bandeja nativa e relógio KDE em um preset inspirado no macOS. Exige **Plasma 6.7.5 ou 6.8.4**, escolhas explícitas de serviço/monitor/painéis e revisão do plano. `layout disable` remove somente a barra Orla própria; `layout restore` recupera o layout original a partir de backups verificados. O dock independente continua disponível no modo dock-only. Uma verificação local com o helper sem modificações aprovou aplicar, desativar a barra própria, restaurar normalmente o layout original e reaplicar em uma tela Plasma 6.7.5/Wayland com DPR 2. No 6.8.4, o [ciclo isolado com duas telas virtuais](docs/validation/beta-readiness.md) cobre a composição e a restauração. O teste físico com múltiplos monitores continua aberto, veja os [comandos e limites](bar/README.md). Desligamentos/reinícios rápidos do Plasma já expuseram crashes intermitentes; a proteção contra o limite de partidas não resolve esse risco experimental separado. Launcher, barra e helper de layout ficam fora dos assets publicados 0.2.5–0.2.10, que permanecem inalterados.
 
 A direção do produto é uma composição Orla opcional que pode substituir os painéis KDE explicitamente selecionados e preservar a recuperação do layout original. Configure Auto Hide do dock nas configurações do painel Plasma; o helper preserva o dock independente. O Source inclui uma Central de Controle compartilhada experimental na barra e atribuição reversível de Meta ao Orla Search; qualificação nativa completa e marketplace de módulos de projetos opt-in permanecem no roadmap. Os adaptadores locais vêm desligados por padrão; a integração atual por arquivos de estado é distinta do futuro marketplace de plugins.
 
-O bundle da release inclui uma [CLI experimental de consulta de updates](docs/updates.md). Ela consulta releases oficiais estáveis/beta quando invocada, compara uma versão explícita e distingue falhas de rede. Execute pelo bundle extraído; o `.plasmoid` sozinho não contém CLI nem interface de updates. Cache e atualização com recuperação continuam planejados.
+O bundle da release inclui uma [CLI experimental de consulta de updates](docs/updates.md). Ela consulta releases oficiais estáveis/beta quando invocada, compara uma versão explícita e distingue falhas de rede. Execute pelo bundle extraído; o `.plasmoid` sozinho não contém CLI nem interface de updates. No checkout, `python3 scripts/orla.py updates desktop` abre **Sobre e atualizações** com histórico local, atualização explícita e opção de voltar à versão guardada. Para diagnosticar a barra sem consultar o Plasma, use `python3 scripts/orla.py layout status --offline`.
 
-O ZIP da prerelease alpha inclui a CLI experimental de inventário local do Steam. Ela lê metadados limitados de bibliotecas em raízes informadas explicitamente e distingue estados parciais/desconhecidos; não inicia jogos, acessa contas nem comprova titularidade. Busca/favoritos no dock e validação com Steam real continuam planejados. Os assets da 0.2.5 permanecem inalterados e não incluem a CLI. Os ZIPs 0.2.6 a 0.2.10 também a incluem; o `.plasmoid` sozinho não contém a CLI. Veja o [guia do Steam](docs/steam.md).
+O ZIP da beta inclui a CLI experimental de inventário local do Steam. Ela lê metadados limitados de bibliotecas em raízes informadas explicitamente e distingue estados parciais/desconhecidos; não inicia jogos, acessa contas nem comprova titularidade. Busca/favoritos no dock e validação com Steam real continuam planejados. Os assets da 0.2.5 permanecem inalterados e não incluem a CLI. Os ZIPs 0.2.6 a 0.2.10 também a incluem; o `.plasmoid` sozinho não contém a CLI. Veja o [guia do Steam](docs/steam.md).
 A [Central compartilhada S1 no Source](docs/validation/shared-control-center-source.md) acrescenta uma entrada opcional à direita da barra, usando a view e o áudio do dock. O módulo começa desligado, recusa falta ou ambiguidade de dono e preserva o dock ao ser removido. Pacote ativo, posição/foco nativos e áudio real mantêm gates próprios.
 
 
 ## O que funciona hoje
+
+Veja [as novidades, a atualização e os limites da beta](docs/validation/release-0.3.0-beta.1.md). Para atualizar a partir da 0.2.11, use o ZIP novo. Para recuperar uma versão guardada, use o mesmo helper que fez a atualização.
 
 A alpha 0.2.11 aproxima a dock do macOS. `scripts/macos_look.py apply` aplica, e `restore` desfaz, o tema Plasma Orla com vidro fosco, a decoração de janelas Orla, o alternador de apps e o efeito de minimizar no estilo macOS, banners de notificação no estilo macOS com uma central de notificações (o applet opcional [Notificações Orla](docs/macos-look.md#notificações), que substitui o applet de notificações do KDE na bandeja para nunca duplicar popups) e uma bandeja mais enxuta. A Central de Controle ganha a grade no estilo macOS, perfis de energia, redes Wi-Fi e aparelhos Bluetooth pareados; a dock ganha uma Lixeira opcional e o cartão "Tocando agora" com capa e progresso. Veja o [changelog](CHANGELOG.md) e o [registro de validação da 0.2.11](docs/validation/release-0.2.11.md).
 
@@ -65,19 +67,19 @@ sudo dnf install kf6-kpackage
 sudo dnf install python3-pyside6 systemd
 ```
 
-A base atual de validação é Fedora 44, Plasma 6.7.5, Qt 6.11.2 e Wayland. Outras distribuições, versões do Plasma, sessões X11 e configurações com vários monitores ainda precisam de validação.
+A validação local inclui Fedora 44 com Plasma 6.7.5 e Fedora 45 com Plasma 6.8.4, em Wayland. Os [limites da validação](docs/validation/beta-readiness.md) separam os componentes testados em cada ambiente.
 
 ## Instalar uma versão publicada
 
-Os comandos abaixo apontam para a [prerelease alpha 0.2.11](https://github.com/caiolombello/orla-desktop/releases/tag/v0.2.11). Baixe seu `.zip`, verifique o checksum usando o `SHA256SUMS` publicado e extraia o arquivo. O pacote inclui o helper junto com o applet:
+Os comandos abaixo apontam para a [beta 0.3.0-beta.1](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0-beta.1). Baixe seu `.zip`, verifique o checksum usando o `SHA256SUMS` publicado e extraia o arquivo. O pacote inclui o helper junto com o applet:
 
 ```bash
 cd ~/Downloads
 sha256sum --ignore-missing -c SHA256SUMS
-unzip orla-dock-0.2.11.zip
-cd orla-dock-0.2.11
+unzip orla-dock-0.3.0-beta.1.zip
+cd orla-dock-0.3.0-beta.1
 python3 scripts/orla.py doctor
-python3 scripts/orla.py install orla-dock-0.2.11.plasmoid
+python3 scripts/orla.py install orla-dock-0.3.0-beta.1.plasmoid
 ```
 
 As integrações de projetos ficam desligadas por padrão. Para habilitar explicitamente os adaptadores experimentais incluídos, acrescente `--with-integrations` ao comando de instalação. Instalar/atualizar sem essa opção preserva serviços e preferências existentes sem habilitar novos adaptadores. `doctor` identifica dependências opcionais ausentes. Uma falha ao atualizar o D-Bus gera aviso e preserva o dock instalado. O helper não precisa de acesso de administrador. Depois, adicione **Orla Dock** pela interface Adicionar Widgets do Plasma. Guarde o diretório extraído caso queira executar o helper novamente.
@@ -89,7 +91,7 @@ git clone https://github.com/caiolombello/orla-desktop.git
 cd orla-desktop
 python3 scripts/orla.py doctor
 python3 scripts/orla.py build
-python3 scripts/orla.py install dist/orla-dock-0.2.11.plasmoid
+python3 scripts/orla.py install dist/orla-dock-0.3.0-beta.1.plasmoid
 ```
 
 Para verificar a configuração local ou remover os arquivos gerenciados pelo Orla:
@@ -117,7 +119,7 @@ Leia [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir um pull request. Para ass
 
 ## Estado do projeto
 
-Orla Desktop é um projeto alpha. O componente atual mantém o identificador Plasma `org.caiodock.dock` e o serviço D-Bus `org.caiodock.Integrations` para preservar instalações e configurações existentes. O nome exibido às pessoas é Orla Dock; esses identificadores internos existem por compatibilidade.
+O Orla Dock está em beta pública. O componente atual mantém o identificador Plasma `org.caiodock.dock` e o serviço D-Bus `org.caiodock.Integrations` para preservar instalações e configurações existentes. O nome exibido às pessoas é Orla Dock; esses identificadores internos existem por compatibilidade.
 
 Perfis manuais do dock e organização de widgets são o incremento parcial P1/C1 publicado na 0.2.5. A versão 0.2.6 acrescenta o primeiro consumidor experimental de tema por colagem e inclui a CLI experimental do Steam. A 0.2.7 mantém essa CLI no ZIP e acrescenta um aviso local opt-in para conclusão de foco ou pausa do Pomodoro. A prerelease 0.2.8 publica a primeira fatia experimental de associação explícita de Activity/área a perfis existentes; P2 continua parcial, W1 ainda não começou e a qualificação nativa permanece pendente. A alpha 0.2.9 publicou a primeira fatia opcional da Central de Controle; a 0.2.10 acrescenta controles diretos de áudio, brilho, Não perturbe e microfone, sistema visual unificado, reordenação por arraste, presets de aparência, perfis automáticos opt-in, troca de área de trabalho e um host experimental de complementos. CC1 continua parcial e a qualificação nativa cobre uma única sessão. A qualificação em ambientes reais continua pendente. A leitura da bateria do sistema e o incremento de seleção/controle de players fazem parte da 0.2.4; os marcos B1/M1 completos continuam abertos para qualificação de hardware e cliente real. A qualificação nativa completa da barra opcional inspirada no macOS, a Central de Controle compartilhada pela barra, a integração completa do launcher inspirado no Raycast, autenticação/inferência de IA e fluxo de texto escolhido, Dynamic Island/HUD/toasts, capa/progresso/abertura do Spotify, integração Steam no dock, comportamento de contextos por monitor, troca de Activity, atualizações automáticas e integrações mais completas com os projetos estão no roadmap. Formato estável de temas, galeria, SDK versionado, addons vendidos pelos próprios autores e integrações opcionais de IA também estão planejados.
 

@@ -23,7 +23,8 @@ PAYLOAD = tuple(sorted((
     "workspace/Updates.qml", "scripts/updates.py", "scripts/updates_contract.py",
     "scripts/updates_desktop_state.py", "scripts/updates_desktop.py",
 )))
-RUNTIME = {"pythonMinimum": "3.10", "pysideMinimum": "6.11", "qtMinimum": "6.11", "plasmaExact": "6.7.5"}
+LEGACY_RUNTIME = {"pythonMinimum": "3.10", "pysideMinimum": "6.11", "qtMinimum": "6.11", "plasmaExact": "6.7.5"}
+RUNTIME = dict(LEGACY_RUNTIME, plasmaExact=["6.7.5", "6.8.4"])
 MEMBER_LIMIT, TOTAL_LIMIT, MANIFEST_LIMIT, ARCHIVE_LIMIT = 2 << 20, 4 << 20, 64 << 10, 16 << 20
 
 
@@ -149,7 +150,7 @@ def _manifest(data, files):
         if (not isinstance(manifest, dict)
                 or set(manifest) != {"schema", "component", "version", "commit", "runtime", "files"}
                 or manifest["schema"] != "orla-workspace-package-0.2"
-                or manifest["component"] != "workspace" or manifest["runtime"] != RUNTIME
+                or manifest["component"] != "workspace" or manifest["runtime"] not in (RUNTIME, LEGACY_RUNTIME)
                 or not _version(manifest["version"]) or not _hex(manifest["commit"], 40)
                 or not isinstance(manifest["files"], list) or len(manifest["files"]) != len(PAYLOAD)):
             raise PackageError("invalid_manifest")

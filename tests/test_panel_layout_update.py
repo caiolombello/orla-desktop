@@ -89,6 +89,8 @@ class UpdateRuntime(FakeRuntime):
             data += "[Containments][100][Applets][900][Configuration][OrlaManagedUpdate]\ntoken=" + plan["planId"] + "\n"
         data += "[Containments][100][Applets][900][Configuration][General]\n"
         data += "showOrlaMenu=false\nshowApplicationName=false\nshowControlCenter=true\n"
+        if any(m["enabled"] and m["key"] == "menu" for m in plan["originPlan"]["manifest"]["modules"]):
+            data += "showSearch=false\n"
         path.write_text(data)
         if self.failure in ("lost-reply", "lost-reply-unmarked"):
             self.failure = ""
@@ -183,6 +185,45 @@ class ManagedUpdateTests(unittest.TestCase):
     def committed_update(self):
         plan = layout.build_update_plan(self.parent, self.runtime, self.store)
         return layout.update_layout(plan, self.runtime, self.store)
+
+    def test_offline_status_compares_latest_bank_without_plasma_or_writes(self):
+        import contextlib
+        import io
+        import os
+        from scripts import caiodock
+
+        def status():
+            output = io.StringIO()
+            env = {"XDG_CONFIG_HOME": str(self.config), "XDG_STATE_HOME": str(self.root)}
+            with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(output), \
+                    mock.patch.object(layout, "NativeRuntime", side_effect=AssertionError("offline")), \
+                    mock.patch.object(layout.FileStore, "_atomic", side_effect=AssertionError("read-only")):
+                self.assertEqual(caiodock.main(["layout", "status", "--offline"]), 0)
+            data = json.loads(output.getvalue())
+            self.assertFalse(data["liveInventoryAvailable"])
+            self.assertNotIn("panels", data)
+            self.assertNotIn("synthetic", output.getvalue())
+            return data["configuration"]
+
+        expected = {"status": "matches", "snapshot": "after", "changedFiles": []}
+        self.assertEqual(status(), expected)
+        updated = self.committed_update()
+        pins = self.origin_pins()
+        self.assertEqual(status(), expected)
+        name = layout.CONFIG_FILES[0]
+        path = self.config / name
+        saved = path.read_bytes()
+        path.write_bytes(saved + b"synthetic=private\n")
+        self.assertEqual(status(), dict(expected, status="changed", changedFiles=[name]))
+        with self.assertRaises(layout.LayoutError):
+            layout.restore_layout(updated, self.runtime, self.store)
+        self.assertEqual(self.origin_pins(), pins)
+        path.write_bytes(saved)
+        disabled = layout.disable_layout(updated, self.runtime, self.store)
+        self.assertEqual(status(), dict(expected, snapshot="disableAfter"))
+        path.unlink()
+        self.assertEqual(status()["changedFiles"], [name])
+        self.assertEqual(self.store.current(), disabled)
 
     def test_lost_reply_with_exact_marker_rolls_back_without_replaying(self):
         before = {name: (self.config/name).read_bytes() for name in layout.CONFIG_FILES}

@@ -45,7 +45,7 @@ def _isolated_environment_valid():
 _ISOLATED = _isolated_environment_valid()
 
 if _ISOLATED:
-    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtCore import QElapsedTimer, QObject, QUrl
     from PySide6.QtGui import QColor, QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
@@ -66,7 +66,17 @@ class CalendarTests(unittest.TestCase):
         self.assertTrue(self.engine.rootObjects(), self.warnings)
         self.window = self.engine.rootObjects()[0]
         self.calendar = self.window.findChild(QQuickItem, "calendarUnderTest")
-        QTest.qWait(80)
+        # Plasma loads adjacent months and years asynchronously. Sending a
+        # navigation request before incubation completes hits null models.
+        controller = self.engine.incubationController()
+        timer = QElapsedTimer()
+        timer.start()
+        while True:
+            QTest.qWait(20)
+            self.calendar.ensurePolished()
+            if not controller or not controller.incubatingObjectCount():
+                break
+            self.assertLess(timer.elapsed(), 3000, "calendar models did not finish loading")
 
     def tearDown(self):
         self.window.close()
@@ -226,9 +236,12 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(self.warnings, [])
 
     def test_month_navigation_and_return_to_today(self):
-        before = self.window.findChild(QObject, "calendarMonthView").property("selectedYear")
+        month = self.window.findChild(QObject, "calendarMonthView")
+        before = month.property("selectedYear")
+        initial_month = month.property("selectedMonth")
         self.evaluate("nextMonth()")
         QTest.qWait(400)
+        self.assertNotEqual(month.property("selectedMonth"), initial_month)
         self.evaluate("previousMonth(); today()")
         QTest.qWait(400)
         self.assertEqual(self.evaluate("selectedDate.toDateString() === new Date().toDateString()"), True)

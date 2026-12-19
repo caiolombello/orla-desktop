@@ -362,7 +362,8 @@ def _require_install_runtime(*, with_integrations: bool = False) -> bool:
 
 
 def run_checked(command: list[str], env: dict[str, str] | None = None) -> None:
-    result = subprocess.run(command, env=env, check=False)
+    # kpackagetool prints progress even on success. Keep stdout for CLI JSON.
+    result = subprocess.run(command, env=env, check=False, stdout=2)
     if result.returncode:
         raise PackageError(f"command failed with exit status {result.returncode}: {command[0]}")
 
@@ -523,7 +524,9 @@ def parser() -> argparse.ArgumentParser:
     update_parser = subparsers.add_parser("update", help="update the installed dock from the official releases, or go back")
     update_parser.add_argument("update_action", choices=("apply", "rollback", "status"))
     update_parser.add_argument("--channel", choices=("beta", "stable"), default="beta")
-    updates_parser = subparsers.add_parser("updates", help="optional read-only release window")
+    update_parser.add_argument("--expect-installed", help="apply only from this installed version")
+    update_parser.add_argument("--expect-target", help="install or restore only this version")
+    updates_parser = subparsers.add_parser("updates", help="check releases and manage dock updates")
     updates_parser.add_subparsers(dest="updates_action", required=True).add_parser("desktop")
     launcher_parser = subparsers.add_parser("launcher", help="install and manage the optional Orla Launcher")
     launcher_commands = launcher_parser.add_subparsers(dest="launcher_action", required=True)
@@ -580,11 +583,16 @@ def main(argv: list[str] | None = None) -> int:
                 import dock_update
             try:
                 if args.update_action == "apply":
-                    result = dock_update.apply(args.channel)
+                    result = dock_update.apply(args.channel, expected_installed=args.expect_installed,
+                                               expected_target=args.expect_target)
                 elif args.update_action == "rollback":
-                    result = dock_update.rollback()
+                    result = dock_update.rollback(expected_target=args.expect_target)
                 else:
                     result = dock_update.status()
+            except dock_update.UpdateRestored as exc:
+                print(json.dumps({"status": "restored"}))
+                print(f"orla: {exc}", file=sys.stderr)
+                return 1
             except dock_update.UpdateError as exc:
                 print(f"orla: {exc}", file=sys.stderr)
                 return 1

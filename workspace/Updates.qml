@@ -92,11 +92,14 @@ Controls.ApplicationWindow {
         if (outcome === "current") return qsTr("Nenhuma versão mais nova para instalar neste canal.");
         if (outcome === "restored") return qsTr("A atualização falhou e a versão anterior foi reinstalada.");
         if (outcome === "rolled_back") return qsTr("A dock voltou para %1.").arg(window.dockUpdate.fromVersion);
-        if (outcome === "recovery") return qsTr("A atualização não terminou. Volte à versão anterior.");
-        if (outcome === "failed") return qsTr("Não foi possível concluir. Nada foi instalado ou a versão anterior continua no lugar.");
-        // Left by a run that ended outside this window.
+        if (window.dockUpdate.phase === "invalid")
+            return qsTr("Não foi possível ler o registro da atualização. Confira a instalação antes de continuar.");
+        if (outcome === "failed")
+            return qsTr("Não foi possível confirmar a instalação. Consulte novamente para conferir a versão e tentar de novo.");
         if (window.dockUpdate.phase === "installing" || window.dockUpdate.phase === "recovery_required")
-            return qsTr("Uma atualização da dock não terminou. Volte à versão anterior.");
+            return controller.canRollback || window.dockUpdate.operation === "rollback"
+                ? qsTr("Uma atualização da dock não terminou. Volte à versão anterior.")
+                : qsTr("A atualização foi interrompida. A recuperação automática não está disponível nesta cópia. Confira a instalação da dock.");
         return "";
     }
     function componentText() {
@@ -196,6 +199,7 @@ Controls.ApplicationWindow {
                     Copy {
                         objectName: "updatesStatus"
                         text: window.statusText()
+                        visible: !window.dockUpdate.outcome || window.dockUpdate.outcome === "failed"
                     }
                     Copy { text: window.reasonText(); visible: text.length > 0; color: window.ui.textMuted }
                     Orla.OrlaButton {

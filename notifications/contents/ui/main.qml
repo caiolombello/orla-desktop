@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
-import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as NotificationManager
 import org.kde.taskmanager as TaskManager
 import "../code/Style.js" as Style
@@ -15,7 +14,10 @@ import "../code/NotificationView.js" as View
 // (Globals.qml, main.qml); only the presentation is Orla's.
 PlasmoidItem {
     id: root
-    readonly property var scheme: Style.scheme(Style.schemeFor(String(Kirigami.Theme.backgroundColor)))
+    // The tray item can be hidden when the banner opens. Its attached
+    // Kirigami background then reports black even with a light dialog.
+    SystemPalette { id: systemPalette }
+    readonly property var scheme: Style.scheme(Style.schemeFor(systemPalette.window))
     property double nowMs: Date.now()
     readonly property bool serviceAvailable: NotificationManager.Server.valid
     readonly property int unread: historyModel.unreadNotificationsCount

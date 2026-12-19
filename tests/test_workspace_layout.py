@@ -69,6 +69,17 @@ class CompositionSessionTests(unittest.TestCase):
     def apply(self):
         return self.session.execute(self.session.review_apply(manifest())["token"])
 
+    def test_other_plasma_version_never_offers_a_restore_confirmation(self):
+        self.apply()
+        before = self.tree()
+        current = self.runtime.inspect("DP-1")
+        current["version"] = "6.8.4"
+        self.runtime.inspect = lambda connector: current
+        for action in ("disable", "restore", "recover"):
+            with self.assertRaisesRegex(layout.LayoutError, "version changed"):
+                self.session.review_operation(action)
+        self.assertEqual(self.tree(), before)
+
     def test_choose_review_discard_are_read_only_and_summaries_are_detached(self):
         before = self.tree()
         template = manifest()

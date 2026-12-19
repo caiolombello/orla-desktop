@@ -25,7 +25,7 @@ import uuid
 import zipfile
 
 sys.dont_write_bytecode = True
-PACKAGE_SHA256 = '1ca6b6051f37f7cf44974d555fafa1171181b23b2b9cddb8a6849a937d9a9908'
+PACKAGE_SHA256 = 'ec26df11d3983c92baa9e2edf16c6ee74b2c9fa4ca639613c5661858567d7978'
 SCHEMA = 'orla-workspace-install-0.1'
 
 
@@ -89,8 +89,44 @@ def _roots(paths):
     return {name: str(getattr(paths, name)) for name in ('home', 'data_home', 'state_home', 'config_home')}
 
 
+# BEGIN PIN HELPERS
 def _dirpin(info):
     return [info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid]
+
+
+def _persistent_pin(fd, expected=None):
+    """Use the same Linux x86-64 Btrfs identity as the launcher across boots."""
+    pin = _dirpin(os.fstat(fd))
+    # Legacy receipts and non-Btrfs installs require an exact POSIX identity.
+    if expected is not None and isinstance(expected, list) and len(expected) == 5:
+        return pin
+    if (sys.platform != 'linux' or os.uname().machine != 'x86_64'
+            or ctypes.sizeof(ctypes.c_long) != 8 or sys.byteorder != 'little'):
+        return pin
+    fs = (ctypes.c_long * 15)()
+    statfs = ctypes.CDLL(None, use_errno=True).fstatfs
+    statfs.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    statfs.restype = ctypes.c_int
+    if statfs(fd, ctypes.byref(fs)) != 0:
+        raise OSError('filesystem_identity')
+    if fs[0] != 0x9123683e:
+        return pin
+
+    # BTRFS_IOC_FS_INFO, BTRFS_IOC_GET_SUBVOL_INFO and FS_IOC_GETVERSION.
+    def query(request, size):
+        data = bytearray(size)
+        if fcntl.ioctl(fd, request, data, True) != 0:
+            raise OSError('filesystem_identity')
+        return data
+    volume = query(0x8400941f, 1024)[16:32]
+    subvol = query(0x81f8943c, 504)
+    tree = int.from_bytes(subvol[:8], 'little')
+    uuid = subvol[296:312]
+    generation = int.from_bytes(query(0x80087601, 8)[:4], 'little')
+    if not (any(volume) and any(uuid) and tree and generation) or pin != _dirpin(os.fstat(fd)):
+        raise OSError('filesystem_identity')
+    return ['btrfs-fd-0.1', volume.hex(), tree, uuid.hex(), generation, *pin[1:]]
+# END PIN HELPERS
 
 
 @contextmanager
@@ -147,7 +183,7 @@ def _filepin(info):
     return (*_dirpin(info), info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
-def _read(path, mode=None, limit=8 << 20):
+def _read(path, mode=None, limit=8 << 20, *, with_pin=False, expected=None):
     with _directory(path.parent) as parent:
         fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
         with os.fdopen(fd, 'rb') as stream:
@@ -155,9 +191,10 @@ def _read(path, mode=None, limit=8 << 20):
             _need(stat.S_ISREG(before.st_mode) and before.st_uid == os.getuid() and before.st_nlink == 1
                   and before.st_size <= limit and (mode is None or stat.S_IMODE(before.st_mode) == mode), 'unsafe_file')
             data = stream.read(limit + 1)
+            pin = _persistent_pin(stream.fileno(), expected) if with_pin else None
             _need(len(data) == before.st_size and _filepin(os.fstat(stream.fileno())) == _filepin(before)
                   and _filepin(os.stat(path.name, dir_fd=parent, follow_symlinks=False)) == _filepin(before), 'file_changed')
-            return data
+            return (data, pin) if with_pin else data
 
 
 def _json(value):
@@ -249,7 +286,7 @@ def _parents(path):
     result = {}
     for parent in reversed((path, *path.parents)):
         with _directory(parent) as fd:
-            result[str(parent)] = _dirpin(os.fstat(fd))
+            result[str(parent)] = _persistent_pin(fd)
     return result
 
 
@@ -258,7 +295,7 @@ def _check_parents(records, *, missing=False):
         path = _absolute(Path(text)) if text != '/' else Path('/')
         try:
             with _directory(path) as fd:
-                _need(_dirpin(os.fstat(fd)) == pin, 'parent_drift')
+                _need(_persistent_pin(fd, pin) == pin, 'parent_drift')
         except FileNotFoundError:
             _need(missing, 'parent_drift')
 
@@ -272,15 +309,13 @@ def _anchor(paths):
     return value
 
 
-def _file(path):
-    data = _read(path)
-    with _directory(path.parent) as fd:
-        info = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
-    return dict(pin=_dirpin(info), size=len(data), sha256=hashlib.sha256(data).hexdigest())
+def _file(path, expected=None):
+    data, pin = _read(path, with_pin=True, expected=expected)
+    return dict(pin=pin, size=len(data), sha256=hashlib.sha256(data).hexdigest())
 
 
 def _check_file(path, record):
-    _need(_file(path) == record, 'file_drift')
+    _need(_file(path, record['pin']) == record, 'file_drift')
 
 
 def _initialize(paths):
@@ -386,7 +421,7 @@ def _verify(paths, selection, *, stages=()):
     for key, pin in receipt['directories'].items():
         path = paths.base if key == '.' else _location(paths, key)
         with _directory(path) as fd:
-            _need(_dirpin(os.fstat(fd)) == pin, 'directory_drift')
+            _need(_persistent_pin(fd, pin) == pin, 'directory_drift')
             expected = {Path(k).name for k in receipt['files'] if k not in ('controller', 'launcher', 'desktop') and str(Path(k).parent) == key}
             expected.update(Path(k).name for k in receipt['directories'] if k != '.' and str(Path(k).parent) == key)
             expected.update(stage.name for stage in stages if stage.parent == path and _exists(stage))
@@ -436,7 +471,8 @@ def _desktop_quote(value):
 
 # This bootstrap executes only the two explicitly pinned local tools. The manager
 # revalidates caller roots and its full receipt before any operation or child.
-PINNED_LOADER = '''import hashlib,json,os,stat,sys
+PINNED_LOADER = '''import ctypes,fcntl,hashlib,json,os,stat,sys
+PIN_HELPERS
 cfg=json.loads(CONFIG)
 def read(path,digest):
  fd=os.open('/',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
@@ -456,8 +492,10 @@ def read(path,digest):
  finally: os.close(fd)
 try:
  for path,pin in cfg['parents'].items():
-  s=os.lstat(path)
-  if [s.st_dev,s.st_ino,s.st_mode,s.st_uid,s.st_gid]!=pin: raise ValueError('tool_parent_drift')
+  fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+  try:
+   if _persistent_pin(fd,pin)!=pin: raise ValueError('tool_parent_drift')
+  finally: os.close(fd)
  data=read(cfg['manager'],cfg['managerSha256'])
  read(cfg['package'],cfg['packageSha256'])
  globals()['__file__']=cfg['manager']
@@ -470,7 +508,10 @@ except (OSError,ValueError):
 def _entrypoints(paths, manager, parents):
     config = dict(manager=str(paths.base / 'tools/install.py'), managerSha256=hashlib.sha256(manager).hexdigest(),
                   package=str(paths.base / 'tools/package.py'), packageSha256=PACKAGE_SHA256, parents=parents)
-    code = PINNED_LOADER.replace('CONFIG', repr(json.dumps(config, sort_keys=True)))
+    # Embed the exact same checks before executing any installed tool.
+    helpers = manager.split(b'# BEGIN PIN HELPERS\n', 1)[1].split(b'# END PIN HELPERS\n', 1)[0]
+    loader = PINNED_LOADER.replace('PIN_HELPERS', helpers.decode('utf-8'))
+    code = loader.replace('CONFIG', repr(json.dumps(config, sort_keys=True)))
     command = [str(_absolute(Path(sys.executable))), '-I', '-B', '-c', code]
     ctl = ('#!/bin/sh\nexec ' + ' '.join(shlex.quote(p) for p in command) + ' "$@"\n').encode()
     wrapper = ('#!/bin/sh\nexec ' + shlex.quote(str(_location(paths, 'controller'))) + ' launch "$@"\n').encode()
@@ -510,7 +551,7 @@ def _stage_check(path, item, *, missing=False):
             node = path if key == '.' else path / key
             try:
                 with _directory(node) as fd:
-                    _need(_dirpin(os.fstat(fd)) == pin, 'directory_drift')
+                    _need(_persistent_pin(fd, pin) == pin, 'directory_drift')
                     expected = {Path(k).name for k in (*item['files'], *item['directories']) if k != '.' and str(Path(k).parent) == key}
                     actual = set(os.listdir(fd))
                     _need(actual <= expected if missing else actual == expected, 'unknown_children')
@@ -552,7 +593,8 @@ def _remove_stage(path, item):
             with _directory(node.parent) as fd:
                 if _exists(node):
                     with _directory(node) as child:
-                        _need(_dirpin(os.fstat(child)) == item['directories'][key] and not os.listdir(child), 'directory_drift')
+                        pin = item['directories'][key]
+                        _need(_persistent_pin(child, pin) == pin and not os.listdir(child), 'directory_drift')
                     os.rmdir(node.name, dir_fd=fd)
                     os.fsync(fd)
         except FileNotFoundError:
@@ -573,7 +615,8 @@ def _build_stage(paths, transaction, target, contents, *, directory=True, failpo
         with _directory(node.parent) as parent:
             os.mkdir(node.name, 0o700 if key == '.' else 0o755, dir_fd=parent)
             os.fsync(parent)
-            item['directories'][key] = _dirpin(os.stat(node.name, dir_fd=parent, follow_symlinks=False))
+            with _directory(node) as child:
+                item['directories'][key] = _persistent_pin(child)
         checkpoint()
 
     def write(node, key, data, mode):

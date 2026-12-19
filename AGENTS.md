@@ -1,7 +1,7 @@
 # Orla Desktop — agent rules
 
 Orla Desktop is a modular KDE Plasma workspace: the Orla Dock applet, an optional
-top-bar menu, and a separately built launcher. Alpha software; MIT licensed.
+top-bar menu, and a separately built launcher. Dock in public beta, optional components experimental. MIT licensed.
 Read this file first, then [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) before any UI change.
 
 ## Stack

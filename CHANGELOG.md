@@ -2,6 +2,19 @@
 
 User-visible changes are recorded here for each published release.
 
+## 0.3.0-beta.1 — 2026-12-19 — First public dock beta
+
+- The dock adds an optional Downloads stack, unread badges for supported
+  applications and a top island for live activities and Pomodoro completion.
+- The Wayland island follows the dock panel on mixed-scale screens. Orla
+  Notifications uses the system palette even when its tray icon is hidden.
+- The ZIP adds explicit `update apply`, `update status` and `update rollback`
+  commands. A manual package install does not create a rollback point.
+- Source components include the desktop update window, Plasma 6.8.4 layout
+  support, receipt version checks and a fix for duplicated search buttons
+  in newly composed bars. Launcher, bar and Workspace remain experimental.
+- [Installation, recovery and validation limits](docs/validation/release-0.3.0-beta.1.md).
+
 ## 0.2.11 — 2026-10-25 — Alpha prerelease
 
 This release collects the work merged since 0.2.10 (PRs 117–139). Most of it brings the desktop closer to macOS, and all of it is optional and reversible.

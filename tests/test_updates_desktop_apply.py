@@ -44,8 +44,8 @@ class ApplyFixture(process.ProcessFixture):
             self.argv.append((root, ref.copy(), channel))
             return (sys.executable, ["-I", "-B", str(check)])
 
-        def update_runner(root, action, channel):
-            self.calls.append((action, channel))
+        def update_runner(root, action, channel, installed, target):
+            self.calls.append((action, channel, installed, target))
             return (sys.executable, ["-I", "-B", str(update)])
         arguments = (process.ROOT,) if reference is None else (process.ROOT, reference)
         host = UpdatesController(*arguments, runner=runner, update_runner=update_runner, storage_root=self.path,
@@ -81,7 +81,7 @@ class ApplyTests(ApplyFixture):
         self.assertFalse(host.canCheck)
         self.assertEqual(host.state["dockUpdate"]["operation"], "apply")
         self.wait(host)
-        self.assertEqual(self.calls, [("apply", "stable")])
+        self.assertEqual(self.calls, [("apply", "stable", "1.2.3", "2.0.0")])
         update = host.state["dockUpdate"]
         self.assertEqual((update["outcome"], update["fromVersion"], update["toVersion"], update["kept"]), ("updated", "1.2.3", "2.0.0", True))
         # The new installed version becomes the reference; the old check no longer applies.
@@ -104,7 +104,8 @@ class ApplyTests(ApplyFixture):
 
     def test_failures_map_to_fixed_outcomes_from_exit_status_and_record(self):
         cases = (
-            ("restored", self.record("rolled_back") + "import sys;sys.stderr.write('free text');raise SystemExit(1)\n"),
+            ("failed", self.record("rolled_back") + "raise SystemExit(1)"),
+            ("restored", self.record("rolled_back") + "print(json.dumps({'status':'restored'}));import sys;sys.stderr.write('free text');raise SystemExit(1)\n"),
             ("recovery", self.record("recovery_required") + "raise SystemExit(1)\n"),
             ("failed", "import sys;sys.stderr.write('orla: release download failed');raise SystemExit(1)\n"),
             ("failed", "print('not json')\n"),
@@ -120,6 +121,24 @@ class ApplyTests(ApplyFixture):
                 self.wait(host)
                 self.assertEqual(host.state["dockUpdate"]["outcome"], outcome)
                 self.assertEqual(host.state["version"], "1.2.3")
+
+    def test_pending_recovery_blocks_apply_even_after_a_new_check(self):
+        exec(compile(self.record("recovery_required"), "record", "exec"))
+        host = self.controller(self.available(), "raise SystemExit(3)")
+        self.checked(host)
+        self.assertFalse(host.canApply)
+        self.assertTrue(host.canRollback)
+        host.applyUpdate()
+        self.assertEqual(self.calls, [])
+
+    def test_success_message_requires_the_installed_target(self):
+        code = self.record("applied") + "print(json.dumps({'status':'updated'}))"
+        host = self.controller(self.available(), code)
+        self.checked(host)
+        host.applyUpdate()
+        self.wait(host)
+        self.assertEqual(host.state["dockUpdate"]["outcome"], "failed")
+        self.assertFalse(host.canRollback)
 
     def test_watchdog_leaves_a_recovery_offer_and_close_waits_for_the_install(self):
         code = self.record("installing") + "import time\ntime.sleep(30)\n"
@@ -137,12 +156,16 @@ class ApplyTests(ApplyFixture):
 
     def test_rollback_uses_the_kept_version_from_the_record(self):
         exec(compile(self.record("applied"), "record", "exec"))
-        host = self.controller("raise SystemExit(3)", self.record("rolled_back") + "print(json.dumps({'status':'rolled_back','installed':'1.2.3'}))\n")
+        self.installed.write_bytes(metadata("2.0.0"))
+        code = (self.record("rolled_back")
+                + f"pathlib.Path({str(self.installed)!r}).write_bytes({metadata('1.2.3')!r})\n"
+                + "print(json.dumps({'status':'rolled_back','installed':'1.2.3'}))\n")
+        host = self.controller("raise SystemExit(3)", code)
         self.assertTrue(host.canRollback)
         self.assertFalse(host.canApply)
         host.rollbackUpdate()
         self.wait(host)
-        self.assertEqual(self.calls, [("rollback", "stable")])
+        self.assertEqual(self.calls, [("rollback", "stable", "2.0.0", "1.2.3")])
         self.assertEqual(host.state["dockUpdate"]["outcome"], "rolled_back")
         self.assertFalse(host.canRollback)
 
@@ -210,13 +233,35 @@ class ApplyViewTests(ApplyFixture):
         self.wait(host)
         QTest.qWait(30)
         self.assertEqual(self.item(window, "updatesApplyResult").property("text"), "Dock atualizada de 1.2.3 para 2.0.0.")
+        self.assertFalse(self.item(window, "updatesStatus").isVisible())
         self.assertTrue(self.item(window, "updatesRestart").isVisible())
         self.assertFalse(apply.isVisible())
         self.assertTrue(rollback.isVisible())
         self.assertEqual(rollback.property("text"), "Voltar para a dock 1.2.3")
         current = window.activeFocusItem()
         self.assertTrue(check.hasActiveFocus(), (current.objectName(), current.metaObject().className()) if current else None)
-        self.assertEqual(self.calls, [("apply", "stable")])
+        self.assertEqual(self.calls, [("apply", "stable", "1.2.3", "2.0.0")])
+
+    def test_recheck_replaces_the_outcome_and_reenables_a_fresh_offer(self):
+        host = self.controller(self.available(), "print('{\"status\":\"no_release\"}')")
+        window = self.view(host)
+        self.checked(host)
+        host.applyUpdate()
+        self.wait(host)
+        self.assertFalse(host.canApply)
+        self.assertFalse(self.item(window, "updatesStatus").isVisible())
+        self.assertTrue(self.item(window, "updatesApplyResult").isVisible())
+        self.checked(host)
+        self.assertTrue(host.canApply)
+        self.assertTrue(self.item(window, "updatesStatus").isVisible())
+        self.assertFalse(self.item(window, "updatesApplyResult").isVisible())
+
+    def test_missing_backup_never_prompts_an_impossible_rollback(self):
+        exec(compile(self.record("recovery_required", kept=False), "record", "exec"))
+        host = self.controller(self.available(), "raise SystemExit(3)")
+        window = self.view(host)
+        self.assertFalse(self.item(window, "updatesRollback").isVisible())
+        self.assertIn("recuperação automática não está disponível", self.item(window, "updatesApplyResult").property("text"))
 
     def test_an_unfinished_update_left_outside_offers_going_back(self):
         exec(compile(self.record("installing"), "record", "exec"))

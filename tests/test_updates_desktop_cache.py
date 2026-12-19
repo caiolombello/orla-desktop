@@ -1,4 +1,5 @@
 """Dated history, full provenance and refusal of unsafe local persistence."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -108,7 +109,6 @@ class SafeStoreTests(unittest.TestCase):
         self.assertNotEqual(base, history_key(REF, 'beta'))
 
     def test_concurrent_writers_leave_one_complete_private_document(self):
-        from concurrent.futures import ThreadPoolExecutor
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with ThreadPoolExecutor(max_workers=2) as pool:

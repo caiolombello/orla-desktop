@@ -1207,9 +1207,17 @@ class LocalEventsProductTests(unittest.TestCase):
             screen = self.window.screen() or self.app.primaryScreen()
             image = screen.grabWindow(self.window.winId())
             self.assertFalse(image.isNull())
-            QTest.qWait(100)
-            stable = screen.grabWindow(self.window.winId())
-            self.assertEqual(image.toImage(), stable.toImage())
+            # The last resize can still deliver a frame under software rendering.
+            # Require consecutive identical, nonempty frames within a bounded wait.
+            for _ in range(10):
+                QTest.qWait(100)
+                stable = screen.grabWindow(self.window.winId())
+                self.assertFalse(stable.isNull())
+                if image.toImage() == stable.toImage():
+                    break
+                image = stable
+            else:
+                self.fail(f"event surface did not settle at {width}x{height}")
             path = output / f"product-{width}x{height}-icon{icon_size}.png"
             self.assertTrue(stable.save(str(path)))
             self.assertGreater(path.stat().st_size, 0)
