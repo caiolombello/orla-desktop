@@ -4,7 +4,7 @@
 
 **Um dock pessoal para o KDE Plasma, com identidade costeira e espaço para crescer.**
 
-O Orla Dock é um applet de código aberto para fixar aplicativos, alternar entre janelas e acompanhar atividades no KDE Plasma. A **beta 0.3.0-beta.1** inclui a ilha opcional do Pomodoro, a pilha de Downloads e contadores nos ícones de aplicativos compatíveis. A barra, o launcher e a composição do Workspace continuam experimentais e são distribuídos pelo código-fonte.
+O Orla Dock é um applet de código aberto para fixar aplicativos, alternar entre janelas e acompanhar atividades no KDE Plasma. A **beta 0.3.0** inclui a ilha opcional do Pomodoro, a pilha de Downloads e contadores nos ícones de aplicativos compatíveis. A barra, o launcher e a composição do Workspace continuam experimentais e são distribuídos pelo código-fonte.
 
 > [Site do projeto](https://caiolombello.github.io/orla-desktop/) · [English](README.md) · [Roadmap](ROADMAP.md) · [Guia de identidade](docs/brand.md)
 
@@ -22,7 +22,7 @@ A [Central compartilhada S1 no Source](docs/validation/shared-control-center-sou
 
 ## O que funciona hoje
 
-Veja [as novidades, a atualização e os limites da beta](docs/validation/release-0.3.0-beta.1.md). Para atualizar a partir da 0.2.11, use o ZIP novo. Para recuperar uma versão guardada, use o mesmo helper que fez a atualização.
+Veja [as novidades, a atualização e os limites da beta](docs/validation/release-0.3.0.md). Para atualizar a partir da 0.2.11, use o ZIP novo. Para recuperar uma versão guardada, use o mesmo helper que fez a atualização.
 
 A alpha 0.2.11 aproxima a dock do macOS. `scripts/macos_look.py apply` aplica, e `restore` desfaz, o tema Plasma Orla com vidro fosco, a decoração de janelas Orla, o alternador de apps e o efeito de minimizar no estilo macOS, banners de notificação no estilo macOS com uma central de notificações (o applet opcional [Notificações Orla](docs/macos-look.md#notificações), que substitui o applet de notificações do KDE na bandeja para nunca duplicar popups) e uma bandeja mais enxuta. A Central de Controle ganha a grade no estilo macOS, perfis de energia, redes Wi-Fi e aparelhos Bluetooth pareados; a dock ganha uma Lixeira opcional e o cartão "Tocando agora" com capa e progresso. Veja o [changelog](CHANGELOG.md) e o [registro de validação da 0.2.11](docs/validation/release-0.2.11.md).
 
@@ -71,15 +71,15 @@ A validação local inclui Fedora 44 com Plasma 6.7.5 e Fedora 45 com Plasma 6.8
 
 ## Instalar uma versão publicada
 
-Os comandos abaixo apontam para a [beta 0.3.0-beta.1](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0-beta.1). Baixe seu `.zip`, verifique o checksum usando o `SHA256SUMS` publicado e extraia o arquivo. O pacote inclui o helper junto com o applet:
+Os comandos abaixo apontam para a [beta 0.3.0](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0). Baixe seu `.zip`, verifique o checksum usando o `SHA256SUMS` publicado e extraia o arquivo. O pacote inclui o helper junto com o applet:
 
 ```bash
 cd ~/Downloads
 sha256sum --ignore-missing -c SHA256SUMS
-unzip orla-dock-0.3.0-beta.1.zip
-cd orla-dock-0.3.0-beta.1
+unzip orla-dock-0.3.0.zip
+cd orla-dock-0.3.0
 python3 scripts/orla.py doctor
-python3 scripts/orla.py install orla-dock-0.3.0-beta.1.plasmoid
+python3 scripts/orla.py install orla-dock-0.3.0.plasmoid
 ```
 
 As integrações de projetos ficam desligadas por padrão. Para habilitar explicitamente os adaptadores experimentais incluídos, acrescente `--with-integrations` ao comando de instalação. Instalar/atualizar sem essa opção preserva serviços e preferências existentes sem habilitar novos adaptadores. `doctor` identifica dependências opcionais ausentes. Uma falha ao atualizar o D-Bus gera aviso e preserva o dock instalado. O helper não precisa de acesso de administrador. Depois, adicione **Orla Dock** pela interface Adicionar Widgets do Plasma. Guarde o diretório extraído caso queira executar o helper novamente.
@@ -91,7 +91,7 @@ git clone https://github.com/caiolombello/orla-desktop.git
 cd orla-desktop
 python3 scripts/orla.py doctor
 python3 scripts/orla.py build
-python3 scripts/orla.py install dist/orla-dock-0.3.0-beta.1.plasmoid
+python3 scripts/orla.py install dist/orla-dock-0.3.0.plasmoid
 ```
 
 Para verificar a configuração local ou remover os arquivos gerenciados pelo Orla:

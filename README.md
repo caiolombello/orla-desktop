@@ -4,7 +4,7 @@
 
 **A personal dock for KDE Plasma, with a calm coastal identity and room to grow.**
 
-Orla Dock is an open-source KDE Plasma applet for pinning apps, switching windows and tracking activities. The **0.3.0-beta.1 public beta** includes the optional Pomodoro island, Downloads stack and unread counts for supported apps. The bar, launcher and Workspace layout tools remain experimental source components.
+Orla Dock is an open-source KDE Plasma applet for pinning apps, switching windows and tracking activities. The **0.3.0 public beta** includes the optional Pomodoro island, Downloads stack and unread counts for supported apps. The bar, launcher and Workspace layout tools remain experimental source components.
 
 > [Project website](https://caiolombello.github.io/orla-desktop/) · [Português brasileiro](README.pt-BR.md) · [Roadmap](ROADMAP.md) · [Brand guide](docs/brand.md)
 
@@ -20,7 +20,7 @@ The beta ZIP includes the experimental local Steam inventory CLI. It reads bound
 
 ## What works today
 
-See [beta changes, upgrade instructions and limitations](docs/validation/release-0.3.0-beta.1.md). Use the new ZIP to upgrade from 0.2.11. Use the same helper for rollback.
+See [beta changes, upgrade instructions and limitations](docs/validation/release-0.3.0.md). Use the new ZIP to upgrade from 0.2.11. Use the same helper for rollback.
 
 Alpha 0.2.11 brings the dock closer to macOS. `scripts/macos_look.py apply` sets, and `restore` undoes, the frosted Orla Plasma theme, the Orla window decoration, a macOS-style app switcher and minimize effect, macOS-style notification banners with a Notification Center (the optional [Orla Notifications](docs/macos-look.md#notificações) applet, which replaces KDE's notification applet in the tray so popups are never doubled) and a sparser tray. The Control Center gains a macOS-style grid, power profiles, Wi-Fi networks and paired Bluetooth devices; the dock adds an optional Trash and a Now Playing card with cover and progress. See the [changelog](CHANGELOG.md) and the [0.2.11 validation record](docs/validation/release-0.2.11.md).
 
@@ -77,15 +77,15 @@ Local validation includes Fedora 44 with Plasma 6.7.5 and Fedora 45 with Plasma 
 
 ## Install a release
 
-These commands target the [0.3.0-beta.1 prerelease](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0-beta.1). Download its release `.zip`, verify its checksum using the published `SHA256SUMS`, and extract it. The bundle contains the helper and applet archive together:
+These commands target the [0.3.0 prerelease](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0). Download its release `.zip`, verify its checksum using the published `SHA256SUMS`, and extract it. The bundle contains the helper and applet archive together:
 
 ```bash
 cd ~/Downloads
 sha256sum --ignore-missing -c SHA256SUMS
-unzip orla-dock-0.3.0-beta.1.zip
-cd orla-dock-0.3.0-beta.1
+unzip orla-dock-0.3.0.zip
+cd orla-dock-0.3.0
 python3 scripts/orla.py doctor
-python3 scripts/orla.py install orla-dock-0.3.0-beta.1.plasmoid
+python3 scripts/orla.py install orla-dock-0.3.0.plasmoid
 ```
 
 Project integrations are off by default. To explicitly enable the bundled experimental adapters, add `--with-integrations` to the install command. Plain install/upgrade preserves any existing integration mapping and saved preferences without enabling new adapters. When its dependencies are available, the new helper registers theme-file import independently; its service starts only after you choose a file. `doctor` reports optional dependencies separately. A failed D-Bus refresh reports a warning while preserving the installed dock; reinstall retries the refresh. The helper does not need administrator access. After installation, add **Orla Dock** from Plasma's Add Widgets interface. Keep the extracted directory if you may want to run the helper again.
@@ -97,7 +97,7 @@ git clone https://github.com/caiolombello/orla-desktop.git
 cd orla-desktop
 python3 scripts/orla.py doctor
 python3 scripts/orla.py build
-python3 scripts/orla.py install dist/orla-dock-0.3.0-beta.1.plasmoid
+python3 scripts/orla.py install dist/orla-dock-0.3.0.plasmoid
 ```
 
 The CLI also accepts `build --output-dir DIR`. This changes only

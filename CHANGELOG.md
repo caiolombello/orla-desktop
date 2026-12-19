@@ -2,7 +2,7 @@
 
 User-visible changes are recorded here for each published release.
 
-## 0.3.0-beta.1 — 2026-12-19 — First public dock beta
+## 0.3.0 — 2026-12-19 — First public dock beta
 
 - The dock adds an optional Downloads stack, unread badges for supported
   applications and a top island for live activities and Pomodoro completion.
@@ -13,7 +13,7 @@ User-visible changes are recorded here for each published release.
 - Source components include the desktop update window, Plasma 6.8.4 layout
   support, receipt version checks and a fix for duplicated search buttons
   in newly composed bars. Launcher, bar and Workspace remain experimental.
-- [Installation, recovery and validation limits](docs/validation/release-0.3.0-beta.1.md).
+- [Installation, recovery and validation limits](docs/validation/release-0.3.0.md).
 
 ## 0.2.11 — 2026-10-25 — Alpha prerelease
 

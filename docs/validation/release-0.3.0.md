@@ -1,7 +1,7 @@
-# Orla Dock 0.3.0-beta.1
+# Orla Dock 0.3.0 beta
 
 Esta primeira beta pública é para quem quer testar a dock no KDE Plasma 6.7 ou
-posterior. A versão está no canal beta. A barra, o launcher e a composição
+posterior. A marca de pré-release do GitHub mantém a versão no canal beta. A barra, o launcher e a composição
 do Workspace continuam experimentais e separados do instalador da dock.
 
 ## O que experimentar
@@ -17,20 +17,20 @@ do Workspace continuam experimentais e separados do instalador da dock.
 
 ## Instalar ou atualizar
 
-Baixe `orla-dock-0.3.0-beta.1.zip` e `SHA256SUMS` da
-[release oficial](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0-beta.1).
+Baixe `orla-dock-0.3.0.zip` e `SHA256SUMS` da
+[release oficial](https://github.com/caiolombello/orla-desktop/releases/tag/v0.3.0).
 Confira o hash do ZIP antes de extrair. Os arquivos usam HTTPS e hashes da
 mesma publicação, sem assinatura independente.
 
 ```sh
-grep '  orla-dock-0.3.0-beta.1.zip$' SHA256SUMS | sha256sum -c -
-unzip orla-dock-0.3.0-beta.1.zip
-cd orla-dock-0.3.0-beta.1
+grep '  orla-dock-0.3.0.zip$' SHA256SUMS | sha256sum -c -
+unzip orla-dock-0.3.0.zip
+cd orla-dock-0.3.0
 python3 scripts/orla.py doctor
 ```
 
 Para a primeira instalação, use
-`python3 scripts/orla.py install orla-dock-0.3.0-beta.1.plasmoid`.
+`python3 scripts/orla.py install orla-dock-0.3.0.plasmoid`.
 Adicione **Orla Dock** pelo seletor de widgets do Plasma.
 
 Se a dock já está instalada para o usuário, execute **em vez da instalação
@@ -50,7 +50,7 @@ para experimentar a dock.
 ## Evidência e limites
 
 - Em XDG temporário, o KPackage instalou a 0.2.11, atualizou para a
-  0.3.0-beta.1 e restaurou a 0.2.11. A comparação verificou os 113, 133 e
+  0.3.0 e restaurou a 0.2.11. A comparação verificou os 113, 133 e
   113 arquivos e a configuração sintética. O ensaio pré-publicação forneceu
   os arquivos localmente ao atualizador.
 - A [qualificação anterior à troca de versão](beta-readiness.md) documenta

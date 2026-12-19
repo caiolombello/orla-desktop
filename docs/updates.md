@@ -6,7 +6,7 @@ Disponível no checkout fonte e no ZIP da release 0.2.5, em `scripts/updates.py`
 python3 scripts/updates.py check --installed-version 0.2.5 --channel beta
 ```
 
-Substitua `--installed-version` pela versão que deseja comparar. O comando não detecta a versão instalada ou em execução. `stable` exclui a marcação de pré-release do GitHub e sufixos SemVer; `beta` inclui ambos. As alphas anteriores, como `v0.2.4`, usam a marcação de pré-release do GitHub mesmo sem sufixo. Portanto, o canal estável pode retornar `no_release`.
+Substitua `--installed-version` pela versão que deseja comparar. O comando não detecta a versão instalada ou em execução. `stable` exclui a marcação de pré-release do GitHub e sufixos SemVer; `beta` inclui ambos. A beta `v0.3.0` e as alphas anteriores usam a marcação de pré-release do GitHub mesmo sem sufixo. Portanto, o canal estável pode retornar `no_release`.
 
 O stdout contém um objeto JSON com `status`, `reason`, `source`, `installed_version`, `available_version`, `available_url`, `channel` e `checked_at` UTC. Versões seguem SemVer estrito; metadados de build não alteram a precedência.
 

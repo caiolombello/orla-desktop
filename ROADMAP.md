@@ -1,6 +1,6 @@
 # Roadmap do Orla Desktop
 
-**19/12/2026 · [Primeira beta pública da dock](docs/validation/release-0.3.0-beta.1.md).**
+**19/12/2026 · [Primeira beta pública da dock](docs/validation/release-0.3.0.md).**
 A beta cobre a dock e as ferramentas do ZIP. A composição do Workspace, a barra e o launcher permanecem experimentais. O marco de distribuição por GitHub é independente da qualificação da KDE Store.
 
 Revisão inicial em 22/10/2026. Base auditada inicial: CaioDock 0.2.0, publicado como Orla Dock 0.2.1 alpha, Plasma 6.7.5, Qt 6.11.2, Fedora 44, Wayland. A publicação alpha inclui identidade, instalador, documentação e CI; os marcos abaixo continuam sujeitos aos respectivos critérios de aceite.
