@@ -114,6 +114,16 @@ class ThemeFileStateTests(unittest.TestCase):
             with self.subTest(reply=expression):
                 self.assertTrue(self.evaluate('typeof replyText('+expression+') === "undefined"'))
 
+    def test_v1_file_uses_legacy_transport_and_previews_without_profile_writes(self):
+        self.start()
+        self.assertTrue(self.accept())
+        reply = json.loads(self.success())
+        reply["theme"]["formatVersion"] = "1.0"
+        self.evaluate("transport.succeed(0," + json.dumps(json.dumps(reply)) + ")")
+        self.assertTrue(self.evaluate("appearance.previewTheme()"))
+        self.assertEqual(self.evaluate("appearance.draft.formatVersion"), "0.1-experimental")
+        self.assertEqual(self.evaluate("configuration.writes"), 0)
+
     def test_existing_preview_theme_cannot_clear_reentrant_newer_input(self):
         self.start();self.assertTrue(self.accept())
         self.evaluate('transport.succeed(0,'+json.dumps(self.success())+')')

@@ -316,7 +316,7 @@ ColumnLayout {
                     enabled: !editor.importing || editor.themeAttention
                     objectName: "appearanceThemeJSON"
                     Layout.fillWidth: true
-                    text: qsTr("Tema JSON experimental")
+                    text: qsTr("Tema em JSON")
                     checkable: true
                     Accessible.name: text
                     Accessible.description: checked ? qsTr("Seção expandida") : qsTr("Seção recolhida")
@@ -350,7 +350,7 @@ ColumnLayout {
                     }
                     Controls.Label {
                         Layout.fillWidth: true
-                        text: qsTr("Importe ou cole um tema JSON 0.1-experimental. Usar na prévia substitui os ajustes desta prévia; Aplicar salva neste perfil.")
+                        text: qsTr("Importe ou cole um tema 1.0 ou 0.1-experimental. A prévia substitui os ajustes atuais. Aplicar salva neste perfil.")
                         wrapMode: Text.WordWrap
                         textFormat: Text.PlainText
                     }
@@ -374,7 +374,7 @@ ColumnLayout {
                         Controls.TextArea {
                             id: themeInput
                             objectName: "appearanceThemeInput"
-                            Accessible.name: qsTr("JSON do tema experimental")
+                            Accessible.name: qsTr("JSON do tema")
                             textFormat: TextEdit.PlainText
                             wrapMode: TextEdit.Wrap
                             selectByMouse: true
