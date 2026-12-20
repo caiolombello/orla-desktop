@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 from scripts import caiodock, panel_layout as layout
@@ -103,6 +104,11 @@ def run(shell):
     shell.spawn("/usr/libexec/kactivitymanagerd")
     subprocess.run(["gdbus", "wait", "--session", "--timeout", "10", "org.kde.ActivityManager"], check=True)
     subprocess.run(["kscreen-doctor", "output.Virtual-1.scale.1.5", "output.Virtual-1.position.1440,0"], check=True)
+    if sys.argv[1:] == ["--notifications"]:
+        from notification_cycle import exercise
+        exercise(shell)
+        assert compositor.poll() is None
+        return
     data = Path(os.environ["XDG_DATA_HOME"])
     shutil.copytree("bar", data / "plasma/plasmoids/org.orla.bar")
     caiodock.install(caiodock.build(Path.cwd(), Path("/tmp")))
