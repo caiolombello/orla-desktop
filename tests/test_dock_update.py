@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -134,6 +135,109 @@ class DockUpdateTests(unittest.TestCase):
                               installer=self.install, plasma=lambda: (6, 7, 5))
         with self.assertRaises(dock_update.UpdateError):
             dock_update.rollback(home=self.home, installer=self.install)
+
+    def test_rollback_checks_the_installed_files_and_can_retry_after_failure(self):
+        self.apply()
+        def incomplete(path, home):
+            self.install(path, home)
+            (dock_update.installed_dir(home) / "contents/ui/main.qml").write_text("// incomplete")
+
+        with self.assertRaises(dock_update.UpdateError):
+            dock_update.rollback(home=self.home, installer=incomplete)
+        self.assertEqual(dock_update.read_record()["phase"], "recovery_required")
+        self.assertEqual(dock_update.rollback(home=self.home, installer=self.install)["installed"], "0.2.11")
+        with self.assertRaises(dock_update.UpdateError):
+            dock_update.rollback(home=self.home, installer=self.install)
+
+    def test_automatic_restore_requires_evidence_and_protects_the_only_backup(self):
+        def broken(path, home):
+            if path.parent.name != "kept":
+                self.install(path, home)
+                raise RuntimeError("late failure")
+            # The restore command returned without restoring any files.
+
+        with self.assertRaisesRegex(dock_update.UpdateError, "rollback"):
+            dock_update.apply(home=self.home, check=self.check, fetcher=self.fetcher,
+                              installer=broken, plasma=lambda: (6, 7, 5))
+        record = dock_update.read_record()
+        self.assertEqual(record["phase"], "recovery_required")
+        self.publish("0.2.13", plasmoid("0.2.13"))
+        with self.assertRaises(dock_update.UpdateError):
+            self.apply()
+        self.assertEqual(dock_update.read_record(), record)
+        self.assertEqual(dock_update.rollback(home=self.home, installer=self.install)["installed"], "0.2.11")
+
+    def test_rollback_refuses_replaced_archive_and_an_unrelated_installation(self):
+        self.apply()
+        record = dock_update.read_record()
+        kept = Path(record["kept"])
+        original = kept.read_bytes()
+        kept.write_bytes(plasmoid("0.2.11") + b"changed")
+        with self.assertRaises(dock_update.UpdateError):
+            dock_update.rollback(home=self.home, installer=self.install)
+        kept.write_bytes(original)
+        self.install(io.BytesIO(plasmoid("0.2.14")))
+        with self.assertRaises(dock_update.UpdateError):
+            dock_update.rollback(home=self.home, installer=self.install)
+        self.assertEqual(self.installs, ["0.2.11", "0.2.12", "0.2.14"])
+        self.assertEqual(dock_update.read_record(), record)
+
+    def test_window_version_pins_and_concurrent_updates_fail_before_download(self):
+        fetch = mock.Mock(side_effect=AssertionError("must not download"))
+        for source, target in (("0.2.10", "0.2.12"), ("0.2.11", "0.2.13")):
+            with self.assertRaises(dock_update.UpdateError):
+                dock_update.apply(home=self.home, check=self.check, fetcher=fetch,
+                                  expected_installed=source, expected_target=target)
+        with dock_update.update_lock():
+            with self.assertRaises(dock_update.UpdateError):
+                self.apply()
+        self.assertIsNone(dock_update.read_record())
+
+    def test_old_records_still_require_the_correct_package_and_version(self):
+        self.apply()
+        record = dock_update.read_record()
+        record.pop("keptSha256", None)
+        dock_update._record(record)
+        kept = Path(record["kept"])
+        kept.write_bytes(plasmoid("0.2.9"))
+        with self.assertRaises(dock_update.UpdateError):
+            dock_update.rollback(home=self.home, installer=self.install)
+        kept.write_bytes(plasmoid("0.2.11"))
+        self.assertEqual(dock_update.rollback(home=self.home, installer=self.install)["installed"], "0.2.11")
+
+    def test_cli_rollback_keeps_package_tool_progress_out_of_json(self):
+        self.apply()
+        tool = Path(self.temp.name) / "kpackagetool6"
+        tool.write_text(f"#!{sys.executable}\n"
+                        "import os, sys, zipfile\n"
+                        "print('package tool progress')\n"
+                        "with zipfile.ZipFile(sys.argv[-1]) as archive:\n"
+                        "    archive.extractall(os.environ['XDG_DATA_HOME'] + '/plasma/plasmoids/org.caiodock.dock')\n")
+        tool.chmod(0o700)
+        command = [sys.executable, "-B", str(ROOT / "scripts/orla.py"), "update", "rollback", "--expect-target"]
+        env = dict(os.environ, PATH=self.temp.name, HOME=self.temp.name)
+        stale = subprocess.run(command + ["0.2.9"], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(stale.returncode, 1)
+        self.assertEqual(dock_update.installed_version(self.home), "0.2.12")
+        result = subprocess.run(command + ["0.2.11"], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"installed": "0.2.11", "status": "rolled_back"})
+        self.assertIn("package tool progress", result.stderr)
+
+    def test_invalid_record_is_preserved(self):
+        self.apply()
+        state = dock_update.state_dir() / "state.json"
+        state.write_text("[]")
+        for action in (self.apply, dock_update.rollback):
+            with self.assertRaises(dock_update.UpdateError):
+                action()
+            self.assertEqual(state.read_text(), "[]")
+
+    def test_failed_release_check_does_not_count_as_success(self):
+        with mock.patch.object(dock_update.subprocess, "run", return_value=mock.Mock(
+                returncode=2, stdout='{"status":"update_available","available_version":"0.2.12"}')):
+            with self.assertRaises(dock_update.UpdateError):
+                dock_update.check_available("0.2.11", "beta")
 
     def test_downloads_stay_on_official_https_hosts(self):
         for url in ("http://github.com/caiolombello/orla-desktop/releases/download/v1.0.0/SHA256SUMS",

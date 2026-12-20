@@ -24,6 +24,9 @@ Window {
     // The dock's screen. Layer surfaces pick their output when they map, so a
     // screen change applies the next time the island shows.
     screen: dockScreen()
+    // LayerShellQt needs the panel's QScreen, not Qt Quick's screen info.
+    readonly property var panelWindow: owner.Window.window
+    LayerShell.Window.screen: panelWindow && panelWindow.screenToFollow ? panelWindow.screenToFollow : null
     width: Math.max(1, Math.ceil(island.implicitWidth))
     height: Math.max(1, Math.ceil(island.implicitHeight))
     visible: area.width > 0 && island.showing

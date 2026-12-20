@@ -7,10 +7,10 @@ import json
 from pathlib import Path
 import re
 
-SUPPORTED_PLASMA = "6.7.5"
-# Read-only inventory (`layout status`) also runs on 6.8.3. Every mutation stays
-# on the version whose apply/disable/restore cycle was proven natively.
-INSPECT_PLASMA = ("6.7.5", "6.8.3")
+SUPPORTED_PLASMA = ("6.7.5", "6.8.4")
+VERSION_CHANGED = "Plasma version changed since review or installation; layout preserved"
+VERSION_ERROR = "panel composition requires Plasma 6.7.5 or 6.8.4"
+INSPECT_PLASMA = ("6.7.5", "6.8.3", "6.8.4")
 MODULE_IDS = {
     "menu": "org.orla.bar", "control-center": "org.orla.bar", "global-menu": "org.kde.plasma.appmenu",
     "spacer": "org.kde.plasma.panelspacer", "tray": "org.kde.plasma.systemtray",
@@ -258,8 +258,8 @@ def build_plan(manifest, inventory):
     inventory = validate_inventory(inventory)
     if manifest["mode"] == "dock-only":
         raise LayoutError("dock-only uses layout disable with the active receipt; dock is managed independently")
-    if inventory.get("version") != SUPPORTED_PLASMA:
-        raise LayoutError("panel composition requires Plasma 6.7.5")
+    if inventory.get("version") not in SUPPORTED_PLASMA:
+        raise LayoutError(VERSION_ERROR)
     screen = inventory.get("selectedScreen")
     if not isinstance(screen, dict) or screen.get("id", -1) not in inventory.get("screenIds", []):
         raise LayoutError("selected connector is unavailable")
@@ -364,6 +364,7 @@ class NativeRuntime:
         self.runner = runner or subprocess.run
         self.locate = locate or shutil.which
         self.executables = {}
+        self.composition_version = None
         self.identity = None
         self.process_reader = process_reader or self._read_process
         self.live_process = None
@@ -556,9 +557,14 @@ class NativeRuntime:
             executable = self._service(False)
             if self._has_bus_owner(): raise LayoutError("another process owns the Plasma bus name")
         version = self._command(executable, ["--version"])
-        versions = INSPECT_PLASMA if read_only else (SUPPORTED_PLASMA,)
-        if not re.search(r"(?:Plasma|plasmashell)\s+(?:" + "|".join(map(re.escape, versions)) + r")(?:\s|$)", version):
-            raise LayoutError("panel composition requires Plasma 6.7.5")
+        versions = INSPECT_PLASMA if read_only else SUPPORTED_PLASMA
+        match = re.search(r"(?:Plasma|plasmashell)\s+(" + "|".join(map(re.escape, versions)) + r")(?:\s|$)", version)
+        if not match:
+            if read_only:
+                raise LayoutError("unsupported Plasma inventory version; use layout status --offline for local files")
+            raise LayoutError(VERSION_ERROR)
+        self.composition_version = None if read_only else match[1]
+        return match[1]
 
     def stop(self):
         self._service(True)
@@ -624,8 +630,13 @@ class NativeRuntime:
             raise LayoutError("invalid structured Plasma script reply", code="SCRIPT_REPLY_INVALID", operation="EVALUATE_SCRIPT") from exc
 
     def inspect(self, connector="", *, allow_uninitialized=False, ready_deadline=None, clock=None):
-        return validate_inventory(self._script(render_script("inspect", connector=connector),
+        inventory = validate_inventory(self._script(render_script("inspect", connector=connector),
             ready_deadline=ready_deadline, clock=clock), allow_uninitialized=allow_uninitialized)
+
+        # The installed executable can change while the old shell still owns D-Bus.
+        if self.composition_version and self.composition_version != inventory["version"]:
+            raise LayoutError(VERSION_CHANGED)
+        return inventory
 
     def apply(self, plan, *, ready_deadline=None, clock=None):
         return self._script(render_script("apply", plan=plan), ready_deadline=ready_deadline, clock=clock)
@@ -764,6 +775,24 @@ class FileStore:
         point.update(complete)
         self.save(receipt)  # Complete, verified bank is durable before replacement.
 
+    def configuration_status(self, receipt):
+        """Compare only the files on disk. This never authorizes a layout change."""
+        snapshot = {"COMMITTED": "after", "DISABLED": "disableAfter"}.get(receipt.get("phase"))
+        if not snapshot:
+            return {"status": "not_applicable"}
+        try:
+            if receipt["serviceIdentity"]["target"]["configHome"] != str(self.config_home.resolve()):
+                return {"status": "different_config_home"}
+            self.verify_apply_receipt(receipt)
+            expected = receipt[snapshot]
+            if not isinstance(expected, dict) or set(expected) != set(CONFIG_FILES):
+                return {"status": "unavailable"}
+            current = self._capture(None)
+        except (LayoutError, OSError, ValueError, KeyError, TypeError):
+            return {"status": "unavailable"}
+        changed = [name for name in CONFIG_FILES if current[name] != expected[name]]
+        return {"status": "changed" if changed else "matches", "snapshot": snapshot, "changedFiles": changed}
+
     def verify_current(self, expected):
         if self._capture(None) != expected:
             raise LayoutError("layout configuration changed; original and current layouts retained")
@@ -865,6 +894,8 @@ def _read_layout_receipt(path):
 
 
 def _check_owned(receipt, inventory):
+    if receipt["plan"]["inventory"]["version"] != inventory["version"]:
+        raise LayoutError(VERSION_CHANGED)
     if receipt.get("schemaVersion") == 2:
         _inventory_match(receipt["activeInventory"], inventory)
         return
@@ -915,6 +946,13 @@ def _managed_inventory(plan, owned):
         "marker":{"token":owned["token"], "schemaVersion":1}})
     expected["panels"].sort(key=lambda panel:panel["id"])
     return validate_inventory(expected)
+
+def _preflight_plan(runtime, plan, *, allow_stopped=False):
+    version = runtime.preflight(allow_stopped=allow_stopped)
+    if (not isinstance(plan, dict) or not isinstance(plan.get("inventory"), dict)
+            or version != plan["inventory"].get("version")):
+        raise LayoutError(VERSION_CHANGED)
+
 
 def _guard_target(runtime, store, expected=None):
     identity = runtime.identity
@@ -1032,7 +1070,7 @@ def apply_layout(plan, runtime, store, *, clock=None, pause=None):
     clock = time.monotonic if clock is None else clock
     pause = time.sleep if pause is None else pause
     plan = validate_plan(plan)
-    runtime.preflight()
+    _preflight_plan(runtime, plan)
     _guard_target(runtime, store)
     with store.lock():
         previous = store.current()
@@ -1112,7 +1150,7 @@ def _restore_layout_v1(receipt, runtime, store, *, recover=False, clock=None, pa
     clock = time.monotonic if clock is None else clock
     pause = time.sleep if pause is None else pause
     restarted = False
-    runtime.preflight(allow_stopped=recover)
+    _preflight_plan(runtime, receipt.get("plan"), allow_stopped=recover)
     with store.lock():
         current = store.current()
         expected = receipt.get("serviceIdentity", {})
@@ -1183,7 +1221,12 @@ def add_parser(subparsers):
     actions = parser.add_subparsers(dest="layout_action", required=True)
     for action in ("setup", "plan", "plan-update", "status", "apply", "update", "disable", "restore"):
         child = actions.add_parser(action)
-        child.add_argument("--service", required=True, help="explicit current-user Plasma dbus service unit")
+        if action == "status":
+            source = child.add_mutually_exclusive_group(required=True)
+            source.add_argument("--offline", action="store_true", help="compare local configuration only, without contacting Plasma")
+            source.add_argument("--service", help="explicit current-user Plasma dbus service unit")
+        else:
+            child.add_argument("--service", required=True, help="explicit current-user Plasma dbus service unit")
         if action == "plan":
             child.add_argument("--manifest", type=Path, required=True)
             child.add_argument("--output", type=Path, required=True, help="private plan file; no panel mutation")
@@ -1214,11 +1257,12 @@ def cli(args):
         except ImportError as exc:
             raise LayoutError("composition setup requires PySide6 6.11 or newer with Qt Quick") from exc
         return workspace_setup.launch(args.service)
-    runtime = NativeRuntime(args.service)
     caller_config = os.environ.get("XDG_CONFIG_HOME", "")
     config = Path(caller_config) if caller_config.startswith("/") else Path.home()/".config"
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home()/".local/state"))) / "orla/layouts"
     store = FileStore(config, state)
+    offline = args.layout_action == "status" and args.offline
+    runtime = None if offline else NativeRuntime(args.service)
     if args.layout_action == "plan":
         manifest = validate_manifest(read_json(args.manifest))
         runtime.preflight()
@@ -1227,15 +1271,25 @@ def cli(args):
         print("Plan saved; no panel changed. Review the selected panel IDs before apply.")
         return 0
     if args.layout_action == "status":
-        runtime.preflight(allow_stopped=True, read_only=True)
+        if not offline:
+            installed_version = runtime.preflight(allow_stopped=True, read_only=True)
         record = store.current()
-        stopped = runtime.stopped()
+        stopped = offline or runtime.stopped()
         result = {"receiptPhase": record["phase"] if record else "UNMANAGED", "dockManagedIndependently": True,
                   "nativeValidated": False, "liveInventoryAvailable": not stopped}
+        if not offline:
+            result["installedPlasmaVersion"] = installed_version
         if not stopped:
             info = runtime.inspect()
+            result["runningPlasmaVersion"] = info["version"]
             result["screenIds"] = info["screenIds"]
             result["panels"] = [{key:value for key,value in panel.items() if key != "marker"} for panel in info["panels"]]
+        if record:
+            result["configuration"] = store.configuration_status(record)
+            try:
+                result["receiptPlasmaVersion"] = validate_plan(record["plan"])["inventory"]["version"]
+            except (KeyError, TypeError, LayoutError):
+                result["receiptPlasmaVersion"] = None
         if record and record.get("owned"):
             result["panelId"] = record["owned"]["panelId"]
         print(json.dumps(result, sort_keys=True))
@@ -1304,7 +1358,7 @@ def _disable_layout_v1(receipt, runtime, store, *, clock=None, pause=None):
     import time
     clock = time.monotonic if clock is None else clock
     pause = time.sleep if pause is None else pause
-    runtime.preflight()
+    _preflight_plan(runtime, receipt.get("plan"))
     _guard_target(runtime, store)
     with store.lock():
         if store.current() != receipt or receipt.get("serviceIdentity") != runtime.identity or receipt["service"] != runtime.unit:

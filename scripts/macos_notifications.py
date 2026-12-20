@@ -5,12 +5,12 @@
   macos_notifications.py apply     in each system tray that shows KDE's notifications
                                    applet, put Orla Notifications in its place
   macos_notifications.py restore   the tray item lists saved before the first apply
-  macos_notifications.py status    the trays found and which presenter each one uses
+  macos_notifications.py status    the presenter configured in each tray
 
 Only one presenter may show popups, so this replaces the tray item instead of
 adding one. Plasma's notification service, history, actions and Do Not Disturb
-stay KDE's. Changes go through Plasma's scripting API; the tray loads and
-unloads the applets at once. Orla Notifications must be installed first
+stay KDE's. On Plasma 6.8.4, the previous presenter can remain loaded until
+the next Plasma restart or login. Status reads configuration only. Install first
 (`install`, or kpackagetool6 -t Plasma/Applet -i notifications).
 
 Updating or removing a tray applet's package makes the tray forget it. So
@@ -48,7 +48,10 @@ panels().forEach(function (panel) {
         var values = {};
         KEYS.forEach(function (key) {
             var value = w.readConfig(key, []);
-            values[key] = Array.isArray(value) ? value : value ? String(value).split(",") : [];
+            var items = Array.isArray(value) ? value : value ? String(value).split(",") : [];
+            // Plasma 6.8.4 can return a single empty string for an unset visibility list.
+            var visibility = key === "hiddenItems" || key === "shownItems";
+            values[key] = visibility && items.length === 1 && items[0] === "" ? [] : items;
         });
         trays.push({id: w.id, panel: panel.id, values: values});
     });

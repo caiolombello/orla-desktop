@@ -150,7 +150,18 @@ com hash/commit externos e o serviço literal de composição. O histórico reti
 válido é preservado; não apague estado, não force colisões nem aceite drift.
 Recuperação de uma reinstalação 0.2 interrompida usa o novo par confiável.
 
-O backend exige Plasma 6.7.5 e pelo menos um painel existente, escolhido pelo
+O backend do checkout exige Plasma 6.7.5 ou 6.8.4. Os novos manifestos
+listam essas versões exatas em `runtime.plasmaExact`. O verificador também
+reconhece o valor antigo `"6.7.5"` para os pacotes anteriores. Um instalador
+antigo com ferramentas fixadas não pode aceitar o novo manifesto. Para migrar,
+use o procedimento acima com os dois pares de ferramentas correspondentes.
+Não altere hashes, arquivos ou recibos de uma instalação existente.
+
+`layout status --offline` informa a versão do plano em `receiptPlasmaVersion`.
+Um recibo de outra versão continua protegido contra desativação, atualização
+e restauração automática. Veja o [registro de qualificação](validation/beta-readiness.md).
+
+A composição exige pelo menos um painel existente, escolhido pelo
 usuário, para substituição. Painéis com a dock são recusados. Não há criação
 aditiva nem reativação direta após desativar: restaurar o original e revisar uma
 nova composição são operações distintas. Os widgets novos usam os defaults do

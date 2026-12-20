@@ -6,7 +6,7 @@ Disponível no checkout fonte e no ZIP da release 0.2.5, em `scripts/updates.py`
 python3 scripts/updates.py check --installed-version 0.2.5 --channel beta
 ```
 
-Substitua `--installed-version` pela versão que deseja comparar. O comando não detecta a versão instalada ou em execução. `stable` exclui a marcação de pré-release do GitHub e sufixos SemVer; `beta` inclui ambos. As alphas atuais, como `v0.2.4`, usam a marcação de pré-release do GitHub mesmo sem sufixo. Portanto, o canal estável pode retornar `no_release`.
+Substitua `--installed-version` pela versão que deseja comparar. O comando não detecta a versão instalada ou em execução. `stable` exclui a marcação de pré-release do GitHub e sufixos SemVer; `beta` inclui ambos. A beta `v0.3.0` e as alphas anteriores usam a marcação de pré-release do GitHub mesmo sem sufixo. Portanto, o canal estável pode retornar `no_release`.
 
 O stdout contém um objeto JSON com `status`, `reason`, `source`, `installed_version`, `available_version`, `available_url`, `channel` e `checked_at` UTC. Versões seguem SemVer estrito; metadados de build não alteram a precedência.
 
@@ -43,14 +43,11 @@ Em uma cópia completa do Source, Python/PySide6 6.11+ pode abrir a janela indep
 python3 -B scripts/orla.py updates desktop
 ```
 
-A primeira abertura é passiva: lê a referência limitada de `package/metadata.json`
-e o histórico local, sem criar arquivos, consultar a rede, iniciar serviços ou
-inspecionar o Plasma. A referência é **pacote fonte do dock**; as versões da dock
-instalada e em execução permanecem **não verificadas**. Referência ausente ou
-inválida desabilita a consulta. Não há substituição por uma versão presumida.
-A versão de referência tem destaque com sua origem explícita. As linhas de versão
-instalada/em execução e a explicação de escopo ficam em **Sobre os componentes**;
-expandir mantém os dois estados não verificados e não faz uma consulta.
+A primeira abertura lê os metadados locais e o histórico, sem consultar a rede,
+iniciar serviços ou inspecionar o Plasma. A janela dá preferência à dock instalada
+para o usuário e usa o pacote fonte como alternativa. **Sobre os componentes**
+mostra a origem. A leitura da versão em execução exige uma ação separada.
+Sem referência válida, a consulta fica desabilitada.
 
 Somente **Consultar agora** inicia a CLI existente em outro interpretador, com
 argumentos literais. O processo Qt não importa o transporte de rede. O watchdog
@@ -181,11 +178,19 @@ O `apply` faz, nesta ordem:
 2. baixa o `SHA256SUMS`, que precisa listar o applet uma única vez, e o
    `.plasmoid`, e confere o hash;
 3. confere o pacote: caminhos seguros, `org.caiodock.dock`, a versão igual à da
-   release e o Plasma em execução igual ou mais novo que o mínimo do pacote;
+   release e a versão do executável do Plasma igual ou superior ao mínimo do pacote;
 4. guarda a dock instalada como `.plasmoid` em
    `~/.local/state/orla/dock-update/kept/`;
-5. instala pelo mesmo caminho do `install` (upgrade). Se a instalação falha ou a
-   versão não muda, reinstala a guardada sozinho e registra `rolled_back`.
+5. instala pelo mesmo caminho do `install` e confere a versão e os arquivos do
+   pacote no disco. Se houver falha, tenta reinstalar a cópia anterior e só
+   registra `rolled_back` depois de conferir os arquivos restaurados.
+
+Uma atualização interrompida (`installing` ou `recovery_required`) bloqueia
+outra instalação pelo atualizador. Use `update status` e confira se a cópia
+anterior está disponível antes de executar `update rollback`. A reversão
+confere o caminho, o identificador e a versão do pacote. Os novos registros
+também guardam o SHA-256 da cópia. Se a conferência falhar, preserve o registro
+e o backup para diagnóstico. O atualizador serializa essas operações por usuário.
 
 Perfis e configurações ficam fora do pacote e não são tocados. Depois de
 atualizar ou voltar, o Plasma precisa reiniciar (ou sair e entrar) para carregar
@@ -195,11 +200,11 @@ a versão nova. O registro fica em `~/.local/state/orla/dock-update/state.json`.
 
 Quando a referência é a dock instalada para o usuário e a última consulta achou
 uma release mais nova, a janela mostra **Atualizar a dock para X** (a ação
-principal da tela). O botão roda `orla.py update apply --channel <canal da
-janela>` desta mesma cópia, em processo próprio, e o fechamento da janela espera
-o fim da instalação. Só o código de saída, o `status` JSON e o registro
-`state.json` (lido com campos fixos) decidem o texto; mensagens em inglês do
-CLI nunca aparecem. Depois de atualizar ou voltar, a janela pede para reiniciar
+principal da tela). A janela passa ao atualizador o canal, a versão instalada e
+a versão exibida no botão. Se alguma dessas versões mudar, consulte novamente
+antes de instalar. A reversão também exige o destino exibido. A janela aguarda
+o fim da operação, confere o resultado da CLI e relê o registro e a versão
+instalada. Depois de atualizar ou voltar, a janela pede para reiniciar
 o Plasma ou entrar de novo, sem reiniciar nada sozinha. Com uma versão guardada
 e o registro em `applied`, `installing` ou `recovery_required`, aparece
 **Voltar para a dock X**. O bundle do Workspace não carrega o CLI da dock, então
@@ -213,8 +218,10 @@ lá os botões não aparecem.
 `tests/test_updates_desktop_apply.py` cobre a regra de quando oferecer, os
 resultados fixos (atualizada, nada novo, versão anterior restaurada, recuperação
 pendente, falha), o watchdog, o fechamento que espera, a volta, o leitor do
-registro e a vista com teclado e foco. Não houve atualização real pela janela:
-a dock instalada já está na release mais nova.
+registro e a vista com teclado e foco. Em 19/12/2026 a janela no estilo Fusion consultou
+o canal beta em uma pasta de usuário temporária, baixou o pacote oficial 0.2.11,
+atualizou a 0.2.10 e reverteu a operação. A validação por arquivo e os limites
+estão no [registro de qualificação](validation/beta-readiness.md).
 
 Testes: `tests/test_dock_update.py` (offline) cobre a atualização com a versão
 guardada, as recusas sem mudar nada (hash, SHA256SUMS duplicado, versão,

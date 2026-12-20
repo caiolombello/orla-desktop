@@ -106,6 +106,14 @@ class HostTests(unittest.TestCase):
         self.assertFalse(self.host.confirm())
         self.assertFalse(any(row[0] == "execute" for row in self.session.calls))
 
+    def test_version_mismatch_has_specific_guidance(self):
+        from scripts.panel_layout import VERSION_CHANGED
+        self.session.failure = LayoutError(VERSION_CHANGED)
+        self.host.refresh("DP-1")
+        self.wait()
+        self.assertIn("versão do Plasma mudou", self.host.problem)
+        self.assertFalse(self.host.confirm())
+
     def test_worker_failure_is_visible_without_private_exception_text(self):
         self.session.failure = True
         self.host.refresh("DP-1"); self.wait()

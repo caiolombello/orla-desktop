@@ -81,6 +81,25 @@ class MacosNotificationsTests(unittest.TestCase):
         self.assertFalse((self.base / "state/orla/macos-notifications.json").exists())
         self.assertIn("nothing saved", self.run_swap("restore", expect=1))
 
+    def test_plasma_empty_visibility_lists_allow_swap_and_restore(self):
+        self.install()
+        self.publish(plasma(dict(KDE_TRAY, hiddenItems=[""], shownItems=[""])))
+        self.run_swap("apply")
+        self.assertEqual(self.run_swap("status")["presenters"], {"7": swap.ORLA})
+        self.run_swap("restore")
+        self.assertEqual(self.tray(), dict(KDE_TRAY, hiddenItems=[], shownItems=[]))
+
+    def test_empty_id_is_still_invalid_in_mixed_lists_and_applet_ids(self):
+        self.install()
+        for key, items in (("hiddenItems", ["", swap.KDE]), ("shownItems", ["", ""]),
+                           ("extraItems", [""]), ("knownItems", [""])):
+            with self.subTest(key=key, items=items):
+                tray = dict(KDE_TRAY, **{key: items})
+                self.publish(plasma(tray))
+                self.assertIn("unexpected tray settings", self.run_swap("apply", expect=1))
+                self.assertEqual(self.tray(), tray)
+                self.assertFalse((self.base / "state/orla/macos-notifications.json").exists())
+
     def test_apply_repairs_a_tray_that_forgot_orla_after_an_update(self):
         self.publish(plasma())
         self.install()

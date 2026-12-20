@@ -1,4 +1,4 @@
-// Plasma 6.7.5 fixed operations; 6.8.3 reads the inventory only. Request fields are validated Orla data.
+// Only exact versions qualified for panel composition may mutate the desktop.
 (function () {
     const request = __ORLA_REQUEST__;
     const moduleIds = {menu:"org.orla.bar", "control-center":"org.orla.bar", "global-menu":"org.kde.plasma.appmenu",
@@ -48,19 +48,24 @@
             panels:panels().map(panel => ({id:panel.id, type:panel.type, screen:panel.screen, height:panel.height,
                 widgets:widgets(panel), marker:marker(panel)})).sort((a,b) => a.id-b.id)};
     }
+    // The same plugin hosts both roles and defaults Search on. When Menu
+    // is present, it owns Search. Leave reused widgets' preferences alone.
+    function newCenterConfig(config, modules) {
+        return modules.some(item => item.enabled && item.key === "menu")
+            ? Object.assign({}, config, {showSearch:false}) : config;
+    }
     function requireOwned(id, token) {
         const panel = panelById(id);
         if (!panel || panel.type !== "org.kde.panel" || marker(panel).token !== token
                 || marker(panel).schemaVersion !== 1) throw new Error("managed panel identity changed");
         return panel;
     }
-    if (["6.7.5", "6.8.3"].indexOf(applicationVersion) < 0) throw new Error("unsupported Plasma version");
+    if (["6.7.5", "6.8.3", "6.8.4"].indexOf(applicationVersion) < 0) throw new Error("unsupported Plasma version");
     if (request.operation === "inspect") {
         print(JSON.stringify(inventory(request.connector)));
         return;
     }
-    // Only the read above runs on 6.8.3; its changed shell scripting was not cycled natively.
-    if (applicationVersion !== "6.7.5") throw new Error("unsupported Plasma version");
+    if (applicationVersion !== "6.7.5" && applicationVersion !== "6.8.4") throw new Error("unsupported Plasma version");
     if (request.operation === "remove-owned") {
         if (!equal(inventory(request.connector), request.expectedInventory))
             throw new Error("post-layout inventory changed before owned removal");
@@ -85,12 +90,12 @@
     }
     if (request.operation === "update-owned") {
         const plan = request.updatePlan;
-        const config = {showOrlaMenu:false, showApplicationName:false, showControlCenter:true};
+        const role = {showOrlaMenu:false, showApplicationName:false, showControlCenter:true};
         const validId = value => Number.isInteger(value) && value > 0 && value <= 2147483647;
         if (!plan || plan.schemaVersion !== 1 || plan.kind !== "managed-panel-update"
                 || plan.operation !== "add-control-center" || typeof plan.planId !== "string"
                 || !/^[0-9a-f]{64}$/.test(plan.planId) || !plan.entry
-                || plan.entry.key !== "control-center" || !equal(plan.entry.config, config))
+                || plan.entry.key !== "control-center" || !equal(plan.entry.config, role))
             throw new Error("invalid control-center update request");
         const prior = plan.owned;
         if (!prior || !validId(prior.panelId) || typeof prior.token !== "string"
@@ -98,6 +103,7 @@
                 || !Array.isArray(prior.widgets) || !prior.widgets.length)
             throw new Error("invalid prior managed identity");
         const modules = plan.originPlan.manifest.modules.filter(module => module.enabled === true);
+        const config = newCenterConfig(role, modules);
         const insertion = plan.insertionIndex;
         if (modules.length !== prior.widgets.length || !Number.isInteger(insertion)
                 || insertion < 1 || insertion >= modules.length
@@ -217,7 +223,9 @@
         } else if (module.key === "spacer") {
             widget.writeConfig("expanding", true);
         } else {
-            Object.keys(module.config).forEach(key => widget.writeConfig(key, module.config[key]));
+            const config = module.key === "control-center" && reusedId === undefined
+                ? newCenterConfig(module.config, plan.manifest.modules) : module.config;
+            Object.keys(config).forEach(key => widget.writeConfig(key, config[key]));
         }
         widget.reloadConfig();
         widget.currentConfigGroup = [];

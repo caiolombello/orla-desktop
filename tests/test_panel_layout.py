@@ -136,7 +136,8 @@ class ScriptTests(unittest.TestCase):
         cc = bars[1]["id"]
         self.assertEqual(json.loads(engine.evaluate("JSON.stringify(panelById(" + str(owned["panelId"]) +
             ").widgetById(" + str(cc) + ").values)").toString()),
-            {"General/showOrlaMenu": False, "General/showApplicationName": False, "General/showControlCenter": True})
+            {"General/showOrlaMenu": False, "General/showApplicationName": False, "General/showControlCenter": True,
+             "General/showSearch": False})
         self.assertEqual(engine.evaluate("Object.keys(panelById(" + str(owned["panelId"]) +
             ").widgetById(35).values).sort().join(',')").toString(), "General/compactHeight,General/showMenuLabel")
         current = layout._managed_inventory(plan, owned)
@@ -147,14 +148,30 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse(result.isError(), result.toString())
         self.assertEqual(engine.evaluate("panels().length").toInt(), 0)
 
-    def test_plasma_6_8_3_reads_the_inventory_and_refuses_every_mutation(self):
+    def test_plasma_6_8_4_applies_and_rejects_cross_version_inventory(self):
         import json
         engine = self.engine()
-        self.assertFalse(engine.evaluate('applicationVersion = "6.8.3"').isError())
+        engine.evaluate('applicationVersion = "6.8.4"')
+        current = inventory()
+        current["version"] = "6.8.4"
+        plan = layout.build_plan(control_center_manifest(), current)
+        result = engine.evaluate(layout.render_script("apply", plan=plan))
+        self.assertFalse(result.isError(), result.toString())
+        owned = json.loads(engine.evaluate("messages[0]").toString())
+        actual = layout._managed_inventory(plan, owned)
+        actual["version"] = "6.7.5"
+        with self.assertRaisesRegex(layout.LayoutError, "version changed"):
+            layout._check_owned({"plan":plan, "owned":owned}, actual)
+
+    def test_plasma_6_8_3_only_reads_the_inventory(self):
+        version = "6.8.3"
+        import json
+        engine = self.engine()
+        self.assertFalse(engine.evaluate(f'applicationVersion = "{version}"').isError())
         result = engine.evaluate(layout.render_script("inspect", connector="DP-1"))
         self.assertFalse(result.isError(), result.toString())
         info = json.loads(engine.evaluate("messages[0]").toString())
-        self.assertEqual(info["version"], "6.8.3")
+        self.assertEqual(info["version"], version)
         self.assertEqual(info["panels"], inventory()["panels"])
         plan = layout.build_plan(manifest(), inventory())
         current = copy.deepcopy(inventory()); current["selectedScreen"]["connector"] = "DP-1"
@@ -182,7 +199,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(len(admitted), 1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', admitted[0])), layout.INSPECT_PLASMA)
         strict = re.findall(r'applicationVersion !== "([^"]+)"', template)
-        self.assertEqual(strict, [layout.SUPPORTED_PLASMA])
+        self.assertEqual(tuple(strict), layout.SUPPORTED_PLASMA)
         guard = template.index('applicationVersion !== "')
         self.assertLess(template.index('request.operation === "inspect"'), guard)
         for operation in ("remove-owned", "reorder-owned", "update-owned", "apply"):
@@ -252,6 +269,7 @@ class FakeRuntime:
     def preflight(self, *, allow_stopped=False, read_only=False):
         self.events.append("preflight")
         if self.failure == "preflight": raise layout.LayoutError("capability unavailable")
+        return inventory()["version"]
     def inspect(self, connector=""):
         info = inventory()
         if self.applied:
@@ -420,16 +438,21 @@ class PlasmaVersionTests(unittest.TestCase):
         return commands, layout.NativeRuntime("plasma-plasmashell.service", runner=commands, locate=lambda tool:tool,
                                               process_reader=fake_process, process_absent=lambda pid:True)
 
-    def test_only_the_read_only_preflight_admits_plasma_6_8_3(self):
-        for version in ("plasmashell 6.7.5", "plasmashell 6.8.3"):
+    def test_exact_plasma_versions_for_inventory_and_composition(self):
+        for version in ("plasmashell 6.7.5", "plasmashell 6.8.3", "plasmashell 6.8.4"):
             with self.subTest(version=version):
                 commands, runtime = self.runtime(version)
-                runtime.preflight(read_only=True)
+                self.assertEqual(runtime.preflight(read_only=True), version.split()[1])
                 runtime.preflight(allow_stopped=True, read_only=True)
+                if version == "plasmashell 6.8.3":
+                    with self.assertRaises(layout.LayoutError):
+                        runtime.preflight()
+                else:
+                    self.assertEqual(runtime.preflight(), version.split()[1])
         commands, runtime = self.runtime("plasmashell 6.8.3")
         with self.assertRaises(layout.LayoutError) as refused: runtime.preflight()
         # The workspace window maps this exact text to its compatibility message.
-        self.assertEqual(str(refused.exception), "panel composition requires Plasma 6.7.5")
+        self.assertEqual(str(refused.exception), layout.VERSION_ERROR)
         for version in ("plasmashell 6.8.2", "plasmashell 6.8.31", "plasmashell 6.9.0", "plasmashell 16.8.3"):
             commands, runtime = self.runtime(version)
             with self.subTest(version=version), self.assertRaises(layout.LayoutError):
@@ -581,7 +604,7 @@ class StatusTests(unittest.TestCase):
             self.assertFalse(data["nativeValidated"])
 
 
-    def test_status_reads_plasma_6_8_3_and_every_mutating_command_refuses_before_stopping(self):
+    def test_status_reads_after_plasma_upgrade_and_every_mutating_command_refuses_before_stopping(self):
         import contextlib,io,os,json
         from unittest import mock
         from scripts import caiodock
@@ -592,7 +615,7 @@ class StatusTests(unittest.TestCase):
         plan_path = self.root/"plan.json"; plan_path.write_text(json.dumps(self.plan))
         receipt_path = store._directory(receipt)/"receipt.json"
         env = {"XDG_CONFIG_HOME":str(self.config),"XDG_STATE_HOME":str(self.root/"xdg-state")}
-        commands = FakeCommands(); commands.version = "plasmashell 6.8.3"
+        commands = FakeCommands(); commands.version = "plasmashell 6.8.4"
         runtime = layout.NativeRuntime("plasma-plasmashell.service", runner=commands, locate=lambda tool:tool,
                                        process_reader=fake_process, process_absent=lambda pid:True)
         output = io.StringIO()
@@ -600,8 +623,20 @@ class StatusTests(unittest.TestCase):
             self.assertEqual(caiodock.main(["layout","status","--service",runtime.unit]),0)
         data = json.loads(output.getvalue())
         self.assertEqual(data["receiptPhase"], "COMMITTED")
+        self.assertEqual(data["installedPlasmaVersion"], "6.8.4")
+        self.assertEqual(data["receiptPlasmaVersion"], "6.7.5")
+        self.assertEqual(data["runningPlasmaVersion"], inventory()["version"])
         self.assertTrue(data["liveInventoryAvailable"])
         self.assertEqual([panel["id"] for panel in data["panels"]], [panel["id"] for panel in inventory()["panels"]])
+        runtime.preflight()
+        with self.assertRaisesRegex(layout.LayoutError, "version changed"):
+            runtime.inspect("DP-1")
+        with self.assertRaisesRegex(layout.LayoutError, "version changed"):
+            layout.disable_layout(receipt, runtime, store)
+        with self.assertRaisesRegex(layout.LayoutError, "version changed"):
+            layout.restore_layout(receipt, runtime, store)
+        self.assertFalse(any("stop" in call or "start" in call for call,_ in commands.calls))
+        commands.version = "plasmashell 6.8.3"
         commands.calls.clear()
         for argv in (["plan","--manifest",str(manifest_path),"--output",str(self.root/"new-plan.json")],
                      ["apply","--plan",str(plan_path)],
@@ -614,7 +649,7 @@ class StatusTests(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
                     code = caiodock.main(["layout",argv[0],"--service",runtime.unit,*argv[1:]])
                 self.assertNotEqual(code, 0)
-                self.assertIn("panel composition requires Plasma 6.7.5", errors.getvalue())
+                self.assertIn(layout.VERSION_ERROR, errors.getvalue())
         self.assertFalse(any("start" in call or "stop" in call or "evaluateScript" in " ".join(call)
                              for call,_ in commands.calls))
         self.assertEqual({name:(self.config/name).read_bytes() for name in layout.CONFIG_FILES}, files)
@@ -2616,7 +2651,7 @@ class DisableFinalizationTests(unittest.TestCase):
                 def fail_preflight(*args,**kwargs):
                     if fault == "preflight" and counts["start"] == 3 and not injected:
                         injected.append(fault); raise layout.LayoutError("PRIVATE_PREFLIGHT",code="COMMAND_EXIT",operation="VERSION")
-                    preflight(*args,**kwargs)
+                    return preflight(*args,**kwargs)
                 def fail_capture(directory):
                     if directory is not None and directory.name == "disable-after-final" and fault == "capture":
                         injected.append(fault); raise OSError("PRIVATE_CAPTURE")

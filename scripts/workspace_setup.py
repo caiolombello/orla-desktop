@@ -17,9 +17,9 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 if __package__:
-    from .panel_layout import LayoutError
+    from .panel_layout import LayoutError, VERSION_CHANGED, VERSION_ERROR
 else:
-    from panel_layout import LayoutError
+    from panel_layout import LayoutError, VERSION_CHANGED, VERSION_ERROR
 
 
 def _failure_diagnostics(exc):
@@ -54,8 +54,10 @@ class _Operation(QThread):
             self.failed = True
             self.failure_diagnostics = _failure_diagnostics(exc)
             message = str(exc)
-            if message == "panel composition requires Plasma 6.7.5":
+            if message == VERSION_ERROR:
                 self.failure_kind = "compatibility"
+            elif message == VERSION_CHANGED:
+                self.failure_kind = "version"
             elif message.startswith("selected native widgets are unavailable: "):
                 self.failure_kind = "widgets"
             elif message in ("reviewed composition state changed", "layout state changed while reading",
@@ -121,7 +123,8 @@ class WorkspaceController(QObject):
             self._failure_diagnostics = copy.deepcopy(job.failure_diagnostics)
             self._state = {"phase": "UNKNOWN"}
             messages = {
-                "compatibility": self.tr("Esta composição exige Plasma 6.7.5. Seu layout foi mantido."),
+                "version": self.tr("A versão do Plasma mudou. O layout foi preservado. Confira a versão da sessão e a do plano ou backup."),
+                "compatibility": self.tr("Esta composição exige Plasma 6.7.5 ou 6.8.4. Seu layout foi mantido."),
                 "widgets": self.tr("Faltam widgets para a barra. Instale o Menu Orla e os widgets KDE indicados na documentação de composição; depois atualize a leitura."),
                 "drift": self.tr("O layout mudou desde a revisão. Os arquivos e backups foram mantidos. Atualize a leitura e revise novamente."),
                 "tray": self.tr("Selecione também o painel que contém a bandeja deste monitor para evitar duas bandejas."),

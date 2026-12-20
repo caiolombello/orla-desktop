@@ -210,7 +210,7 @@ def _make_plan(parent, runtime, store, add):
 
 
 def build_update_plan(parent, runtime, store, *, add="control-center"):
-    runtime.preflight()
+    layout._preflight_plan(runtime, parent["plan"])
     layout._guard_target(runtime, store)
     with store.lock(): return _make_plan(parent, runtime, store, add)
 
@@ -274,7 +274,10 @@ def _footprint(store, receipt, current, *, committed=False):
             raise layout.LayoutError("protected existing or foreign KConfig groups changed")
     if committed:
         cc = actual[layout.CONFIG_FILES[0]].get(prefix + ("Configuration", "General"))
-        if cc != {k: "true" if v else "false" for k, v in ENTRY["config"].items()}:
+        expected = {k: "true" if v else "false" for k, v in ENTRY["config"].items()}
+        if any(m["enabled"] and m["key"] == "menu" for m in receipt["plan"]["manifest"]["modules"]):
+            expected["showSearch"] = "false"
+        if cc != expected:
             raise layout.LayoutError("CC configuration readback changed")
         if actual[layout.CONFIG_FILES[0]].get(prefix, {}).get("plugin") != "org.orla.bar":
             raise layout.LayoutError("CC persisted plugin identity changed")
@@ -477,7 +480,7 @@ def restore_update(receipt, runtime, store, *, recover=False, clock=None, pause=
     current = store.current()
     parent, _ = _parent(store, receipt["updatePlan"])
     if receipt["phase"] == "ROLLED_BACK" and current == parent:
-        runtime.preflight(allow_stopped=recover)
+        layout._preflight_plan(runtime, receipt["plan"], allow_stopped=recover)
         if runtime.unit != receipt["service"]:
             raise layout.LayoutError("update recovery service changed")
         with store.lock():
@@ -491,7 +494,7 @@ def restore_update(receipt, runtime, store, *, recover=False, clock=None, pause=
     original_restore = receipt.get("recoveryIntent") == "original"
     if receipt["phase"] not in ("COMMITTED", "DISABLED", "RESTORED") and not original_restore:
         if not recover: raise layout.LayoutError("interrupted update requires explicit --recover")
-        runtime.preflight(allow_stopped=True)
+        layout._preflight_plan(runtime, receipt["plan"], allow_stopped=True)
         identity = receipt["serviceIdentity"]
         if any(runtime.identity.get(k) != identity[k] for k in ("unit", "executable", "argv")):
             raise layout.LayoutError("update recovery service changed")
@@ -527,7 +530,7 @@ def update_layout(plan, runtime, store, *, clock=None, pause=None):
     clock = time.monotonic if clock is None else clock
     pause = time.sleep if pause is None else pause
     plan = validate_update_plan(plan)
-    runtime.preflight()
+    layout._preflight_plan(runtime, plan["originPlan"])
     layout._guard_target(runtime, store, plan["serviceIdentity"])
     with store.lock():
         current = store.current()

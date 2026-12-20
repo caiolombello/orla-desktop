@@ -20,8 +20,10 @@ def cli_command(root, reference, channel):
 # `orla.py update` from this same copy, isolated: the root is the only import path.
 UPDATE_ENTRY = 'import sys;sys.path.insert(0,sys.argv[1]);from scripts.caiodock import main;raise SystemExit(main(sys.argv[2:]))'
 
-def update_command(root, action, channel):
-    arguments = ['update', action] + (['--channel', channel] if action == 'apply' else [])
+def update_command(root, action, channel, installed, target):
+    arguments = ['update', action, '--expect-target', target]
+    if action == 'apply':
+        arguments.extend(['--channel', channel, '--expect-installed', installed])
     return (str(Path(sys.executable).resolve()), ['-I', '-B', '-c', UPDATE_ENTRY, str(root)] + arguments)
 
 class CheckProcess(QObject):
@@ -210,6 +212,8 @@ class UpdateProcess(CheckProcess):
         if code == 1 and not text:
             return 'error'
         value = strict_json(text)
+        if code == 1 and value == {'status': 'restored'}:
+            return 'restored'
         if code != 0 or not isinstance(value, dict) or not isinstance(value.get('status'), str):
             raise ValueError('update result')
         return value['status']
@@ -355,13 +359,20 @@ class UpdatesController(QObject):
     def canApply(self):
         data = self._record.get('result') or {}
         return self._update_supported and not self._busy and not self._closing and self.reference is not None \
-            and self.reference['role'] == 'installed' and data.get('status') == 'update_available'
+            and self.reference['role'] == 'installed' and data.get('status') == 'update_available' \
+            and (self._dock_update or {}).get('phase') not in ('installing', 'recovery_required', 'invalid') \
+            and not self._update_outcome
 
     @Property(bool, notify=changed)
     def canRollback(self):
         record = self._dock_update or {}
-        return self._update_supported and not self._busy and not self._closing and record.get('kept') is True \
-            and record.get('phase') in ('installing', 'applied', 'recovery_required')
+        if not self._update_supported or self._busy or self._closing or not record.get('kept'):
+            return False
+        installed = self.reference['version'] if self.reference and self.reference['role'] == 'installed' else None
+        if record.get('phase') == 'applied':
+            return installed == record['toVersion']
+        return record.get('phase') in ('installing', 'recovery_required') and installed in (
+            None, record['fromVersion'], record['toVersion'])
 
     def dock_update_state(self):
         record = self._dock_update or {}
@@ -384,7 +395,9 @@ class UpdatesController(QObject):
         self._operation = action
         self._update_outcome = ''
         try:
-            program, args = self._update_runner(self.root, action, self._channel)
+            installed = self.reference['version'] if self.reference else None
+            target = self._record['result']['available_version'] if action == 'apply' else self._dock_update['fromVersion']
+            program, args = self._update_runner(self.root, action, self._channel, installed, target)
             process = UpdateProcess(program, args, self._update_watchdog_ms, self)
             self._process = process
             process.done.connect(lambda status: self.update_completed(process, action, status))
@@ -398,17 +411,25 @@ class UpdatesController(QObject):
             return
         self._process = None
         self._dock_update = self._store.dock_update()
-        phase = (self._dock_update or {}).get('phase')
-        if action == 'apply':
-            outcome = 'updated' if status == 'updated' else 'current' if status in ('up_to_date', 'no_release') \
-                else 'restored' if status == 'error' and phase == 'rolled_back' \
-                else 'recovery' if status == 'error' and phase in ('recovery_required', 'installing') else 'failed'
-        else:
-            outcome = 'rolled_back' if status == 'rolled_back' else 'failed'
+        record = self._dock_update or {}
+        phase = record.get('phase')
+        self.resolve_reference()
+        installed = self.reference['version'] if self.reference and self.reference['role'] == 'installed' else None
+        outcome = 'failed'
+        if phase in ('recovery_required', 'installing'):
+            outcome = 'recovery'
+        elif action == 'apply':
+            if status == 'updated' and phase == 'applied' and installed == record['toVersion']:
+                outcome = 'updated'
+            elif status in ('up_to_date', 'no_release'):
+                outcome = 'current'
+            elif status == 'restored' and phase == 'rolled_back' and installed == record['fromVersion']:
+                outcome = 'restored'
+        elif status == 'rolled_back' and phase == 'rolled_back' and installed == record['fromVersion']:
+            outcome = 'rolled_back'
         self._update_outcome = outcome
         self._operation = ''
-        # The installed dock may have changed; its saved check belongs to the old version.
-        self.resolve_reference()
+        # The saved check belongs to the version it queried.
         self.restore_record()
         self._busy = False
         if process:
@@ -451,6 +472,8 @@ class UpdatesController(QObject):
     def check(self):
         if not self.canCheck:
             return
+        self._update_outcome = ''
+        self._dock_update = self._store.dock_update()
         # Re-read right before the query: an update may have replaced either copy.
         self.resolve_reference()
         self.restore_record()
@@ -519,6 +542,7 @@ class UpdatesController(QObject):
         if channel == self._channel:
             return
         self._channel = channel
+        self._update_outcome = ''
         self.restore_record()
         try:
             self._store.save_preference(channel)

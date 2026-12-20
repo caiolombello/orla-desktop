@@ -93,6 +93,8 @@ class CompositionSession:
         plan = layout.validate_plan(record["plan"])
         connector = plan["manifest"]["screen"]["connector"]
         frame = self._observe(connector)
+        if frame["inventory"] and frame["inventory"]["version"] != plan["inventory"]["version"]:
+            raise layout.LayoutError(layout.VERSION_CHANGED)
         if not _same(frame["record"], record):
             raise layout.LayoutError("selected layout receipt changed")
         token = secrets.token_hex(24)
