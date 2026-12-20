@@ -119,6 +119,28 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse(engine.evaluate(source).isError())
         return engine
 
+    def test_disconnected_panel_refuses_inventory_and_mutation_before_height(self):
+        plan = layout.build_plan(manifest(), inventory())
+        for source in (layout.render_script("inspect", connector="DP-1"),
+                       layout.render_script("apply", plan=plan)):
+            for screen in (-1, 7):
+                with self.subTest(screen=screen, operation=source[:50]):
+                    engine = self.engine()
+                    engine.evaluate(f"screenCount = 7; original.screen = {screen}")
+                    setup = engine.evaluate("""
+                        var accessed = false;
+                        Object.defineProperty(original, 'height', {get: function() {
+                            accessed = true; throw Error("detached panel");
+                        }});
+                    """)
+                    self.assertFalse(setup.isError(), setup.toString())
+                    result = engine.evaluate(source)
+                    self.assertFalse(result.isError(), result.toString())
+                    self.assertFalse(engine.evaluate("accessed").toBool())
+                    self.assertEqual(engine.evaluate("messages[0]").toString(), '{"error":"panel_output_unavailable"}')
+                    self.assertEqual(engine.evaluate("panels().length").toInt(), 1)
+                    self.assertEqual(engine.evaluate("removed.length").toInt(), 0)
+
     def test_cc_only_uses_second_plugin_instance_unique_id_right_order_and_disable(self):
         import json
         engine = self.engine(); data = control_center_manifest()

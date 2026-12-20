@@ -125,6 +125,27 @@ def run(shell):
     dock = next(p for p in inv["panels"] if p["screen"] == secondary["id"])
     assert [w["type"] for w in dock["widgets"]] == ["org.caiodock.dock"]
     shell.sample("default plus dock")
+    # Exercise output loss without touching the host or restarting Plasma.
+    subprocess.run(["kscreen-doctor", "output.Virtual-1.disable"], check=True)
+    def screen_count():
+        return runtime._script("print(JSON.stringify({count:screenCount}));")["count"]
+
+    wait_for(lambda: screen_count() == 1)
+    try:
+        single = runtime.inspect("Virtual-0", allow_uninitialized=True)
+    except layout.LayoutError as exc:
+        if exc.facts["code"] != "INVENTORY_MISMATCH":
+            raise
+        print("refused inventory of detached panel")
+    else:
+        assert single["screenIds"] == [0]
+    subprocess.run(["kscreen-doctor", "output.Virtual-1.enable", "output.Virtual-1.scale.1.5",
+                    "output.Virtual-1.position.1440,0"], check=True)
+    wait_for(lambda: screen_count() == 2)
+    wait_for(lambda: runtime.inspect("Virtual-0", allow_uninitialized=True) == inv)
+    assert runtime.inspect("Virtual-1")["selectedScreen"] == secondary
+    assert runtime._bus_pid() == shell.process.pid
+    print("virtual output restored with original dock, scale and panel order")
     panel = next(p for p in inv["panels"] if p["screen"] == inv["selectedScreen"]["id"])
     manifest = json.loads(Path("layouts/mac-inspired-topbar.json").read_text())
     reuse = {key: next(w["id"] for w in panel["widgets"] if w["type"] == layout.MODULE_IDS[key])
