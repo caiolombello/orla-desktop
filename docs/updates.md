@@ -185,6 +185,13 @@ O `apply` faz, nesta ordem:
    pacote no disco. Se houver falha, tenta reinstalar a cópia anterior e só
    registra `rolled_back` depois de conferir os arquivos restaurados.
 
+Na versão do código-fonte posterior à 0.3.0, o atualizador recusa uma
+árvore com links simbólicos, entradas especiais ou diretórios ilegíveis.
+Ele sincroniza a cópia anterior e o registro de recuperação antes de chamar
+o instalador. A conferência exige a mesma lista de arquivos e os mesmos
+bytes do pacote. Somente arquivos `.pyc` em `__pycache__` são ignorados.
+Se a instalação contiver modificações locais, preserve uma cópia separada.
+
 Uma atualização interrompida (`installing` ou `recovery_required`) bloqueia
 outra instalação pelo atualizador. Use `update status` e confira se a cópia
 anterior está disponível antes de executar `update rollback`. A reversão

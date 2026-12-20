@@ -86,6 +86,7 @@ class ReleaseBundleTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path) as archive:
                 required = ("themes/examples/essential.json", "themes/examples/mare.json",
                             "themes/schema/theme-0.1-experimental.schema.json",
+                            "themes/schema/theme-1.0.schema.json", "themes/schema/appearance-preset-1.0.schema.json",
                             "addons/schema/manifest-0.1.schema.json", "addons/fixtures/peripherals-0.1.json",
                             "addons/fixtures/quota-0.1.json",
                             "notifications/metadata.json", "notifications/contents/ui/main.qml",

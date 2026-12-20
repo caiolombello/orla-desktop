@@ -93,6 +93,21 @@ class ThemeTests(unittest.TestCase):
             with self.assertRaises(themes.ThemeError):
                 themes.load_theme(root / "missing")
 
+    def test_portable_v1_schemas_keep_the_beta_validation_rules(self):
+        folder = Path(__file__).resolve().parents[1] / "themes/schema"
+        for name in ("theme", "appearance-preset"):
+            with self.subTest(name=name):
+                old = json.loads((folder / f"{name}-0.1-experimental.schema.json").read_text())
+                current = json.loads((folder / f"{name}-1.0.schema.json").read_text())
+                for document in (old, current):
+                    document.pop("title")
+                    document.pop("description")
+                old["$id"] = old["$id"].replace("0.1-experimental", "1.0")
+                old["properties"]["formatVersion"]["const"] = "1.0"
+                if name == "appearance-preset":
+                    old["properties"]["appearance"]["properties"]["formatVersion"]["const"] = "1.0"
+                self.assertEqual(current, old)
+
     def test_community_examples_are_valid_and_pack_offline(self):
         examples = Path(__file__).resolve().parents[1] / "themes/examples"
         with tempfile.TemporaryDirectory() as temporary:

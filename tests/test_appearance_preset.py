@@ -321,6 +321,11 @@ class AppearancePresetTests(unittest.TestCase):
         writes = QSignalSpy(self.config.profilesJSONChanged)
         disclosure = self.owned_item('appearancePresetCatalogDisclosure')
         self.assertIsNotNone(disclosure)
+        interface = QAccessible.queryAccessibleInterface(disclosure)
+        self.assertIsNotNone(interface)
+        description = interface.text(QAccessible.Text.Description)
+        for name in ("Essencial", "Maré", "Estúdio", "Jogo", "macOS"):
+            self.assertIn(name, description)
         self.assertFalse(disclosure.property('checked'))
         for key in ('essencial', 'mare', 'estudio', 'jogo', 'macos'):
             self.assertFalse(self.owned_item('appearancePresetCatalog-' + key).isVisible())
@@ -410,7 +415,24 @@ class AppearancePresetTests(unittest.TestCase):
 
     def exported(self):
         self.assertTrue(self.evaluate("appearancePreset.exportSaved()"))
-        return json.loads(self.evaluate("appearancePreset.exportText"))
+        payload = json.loads(self.evaluate("appearancePreset.exportText"))
+        self.assertEqual(payload["formatVersion"], "1.0")
+        self.assertEqual(payload["appearance"]["formatVersion"], "1.0")
+        return payload
+
+    def test_beta_import_keeps_saved_profiles_compatible_with_rollback(self):
+        self.initialize()
+        self.evaluate("appearance.begin()")
+        before = self.config.property("profilesJSON")
+        legacy = self.candidate()
+        legacy["formatVersion"] = legacy["appearance"]["formatVersion"] = "0.1-experimental"
+        self.preview(legacy)
+        self.assertTrue(self.evaluate("appearancePreset.apply()"))
+        saved = json.loads(self.config.property("profilesJSON"))
+        active = next(p for p in saved["profiles"] if p["id"] == saved["activeProfileId"])
+        self.assertEqual(json.loads(active["appearance"]["appearanceJSON"]), legacy["appearance"])
+        self.assertTrue(self.evaluate("appearancePreset.undo()"))
+        self.assertEqual(json.loads(self.config.property("profilesJSON")), json.loads(before))
 
     def candidate(self):
         data = self.exported()
@@ -478,7 +500,8 @@ class AppearancePresetTests(unittest.TestCase):
                 self.assertEqual(profile, old)
             else:
                 self.assertEqual(profile['widgets'], data['widgets'])
-                self.assertEqual(json.loads(profile['appearance']['appearanceJSON']), data['appearance'])
+                self.assertEqual(json.loads(profile['appearance']['appearanceJSON']),
+                                 dict(data['appearance'], formatVersion='0.1-experimental'))
                 for key in ('launchers', 'calendarEvents', 'currentDesktopOnly', 'showAudioHud'):
                     self.assertEqual(profile[key], old[key])
         self.assertEqual(self.flat(), flat)
@@ -1051,7 +1074,8 @@ class AppearancePresetTests(unittest.TestCase):
         self.assertIsNotNone(state)
         reloaded = json.loads(self.evaluate('JSON.stringify(effective)', state))
         self.assertEqual(reloaded['widgets'], data['widgets'])
-        self.assertEqual(json.loads(reloaded['appearance']['appearanceJSON']), data['appearance'])
+        self.assertEqual(json.loads(reloaded['appearance']['appearanceJSON']),
+                         dict(data['appearance'], formatVersion='0.1-experimental'))
         self.assertEqual(self.config.property('profilesJSON'), saved)
         self.assertEqual(self.config.property('contextsJSON'), contexts)
         for key, value in before_timer.items():

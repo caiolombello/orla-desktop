@@ -83,6 +83,9 @@ class ServiceTests(unittest.TestCase):
             result=call(selected.as_uri())
             self.assertIs(result['valid'],True)
             self.assertEqual(result['theme']['id'],'org.orla.example.mare')
+            portable = dict(result['theme'], formatVersion='1.0')
+            selected.write_text(json.dumps(portable), encoding='utf-8')
+            self.assertEqual(call(selected.as_uri()), dict(result, theme=portable))
             for url,expected in [('-secret','file'),('file://foreign/secret','file'),('file:///'+'x'*16384,'size'),((root/'absent').as_uri(),'file')]:
                 response=call(url)
                 self.assertEqual(response,{'formatVersion':'0.1-experimental','valid':False,'code':expected})

@@ -80,7 +80,7 @@ QtObject {
         if (code === "file") return qsTr("Não foi possível ler este arquivo de tema.");
         if (code === "cleanup_failed") return qsTr("Não foi possível concluir a leitura do tema. Tente novamente.");
         if (code === "invalid_response") return qsTr("A resposta da leitura do tema é inválida.");
-        return qsTr("O arquivo não contém um tema válido. Confira o formato 0.1-experimental.");
+        return qsTr("O arquivo não contém um tema válido. Use o formato 1.0 ou 0.1-experimental.");
     }
     function expireThemeFile() {
         const intent = fileRequest.current;

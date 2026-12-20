@@ -625,6 +625,9 @@ class NativeRuntime:
             if not isinstance(result, tuple) or len(result) != 1 or not isinstance(result[0], str): raise ValueError()
             value = json.loads(result[0])
             if not isinstance(value, dict): raise ValueError()
+            if value == {"error": "panel_output_unavailable"}:
+                raise LayoutError("panel output unavailable; reconnect the display and retry",
+                                  code="INVENTORY_MISMATCH", operation="EVALUATE_SCRIPT")
             return value
         except (ValueError, SyntaxError, TypeError) as exc:
             raise LayoutError("invalid structured Plasma script reply", code="SCRIPT_REPLY_INVALID", operation="EVALUATE_SCRIPT") from exc

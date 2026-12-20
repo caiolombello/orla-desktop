@@ -152,11 +152,45 @@ def _plasma_ok(metadata: dict, running: tuple[int, int, int] | None) -> bool:
     return running is not None and running[:2] >= (int(match.group(1)), int(match.group(2)))
 
 
+def _installed_files(root: Path) -> dict[str, Path]:
+    # rglob can suppress errors on unreadable subtrees. A partial inventory is
+    # neither a usable rollback copy nor proof of a successful installation.
+    files = {}
+    pending = [root]
+    try:
+        while pending:
+            folder = pending.pop()
+            if not stat.S_ISDIR(folder.lstat().st_mode):
+                raise UpdateError("invalid installed dock directory")
+            for path in folder.iterdir():
+                mode = path.lstat().st_mode
+                if stat.S_ISDIR(mode):
+                    pending.append(path)
+                elif not stat.S_ISREG(mode):
+                    raise UpdateError("unexpected link or special file in installed dock")
+                elif path.parent.name != "__pycache__" or path.suffix != ".pyc":
+                    files[path.relative_to(root).as_posix()] = path
+    except OSError as exc:
+        raise UpdateError("could not inspect the complete installed dock") from exc
+    return files
+
+
+def _publish(temporary: Path, target: Path) -> None:
+    # Commit the backup and recovery marker before allowing KPackage to run.
+    with temporary.open("rb") as stream:
+        os.fsync(stream.fileno())
+    temporary.replace(target)
+    fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def keep_installed(home: Path, target: Path) -> Path:
     """The installed package as a .plasmoid, so a later install can bring it back."""
     source = installed_dir(home)
-    files = sorted(path for path in source.rglob("*")
-                   if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts)
+    files = _installed_files(source)
     if not files:
         raise UpdateError("installed dock not found")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -165,12 +199,12 @@ def keep_installed(home: Path, target: Path) -> Path:
     with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
         temporary = Path(scratch) / target.name
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
-            for path in files:
-                archive.write(path, path.relative_to(source).as_posix())
+            for name, path in sorted(files.items()):
+                archive.write(path, name)
         metadata, _ = caiodock._archive_metadata(temporary)
         if target.name != f"orla-dock-{metadata['KPlugin']['Version']}.plasmoid":
             raise UpdateError("installed dock changed during backup")
-        temporary.replace(target)
+        _publish(temporary, target)
     return target
 
 
@@ -180,7 +214,7 @@ def _record(record: dict) -> None:
     with tempfile.TemporaryDirectory(dir=folder) as scratch:
         temporary = Path(scratch) / "state.json"
         temporary.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
-        temporary.replace(folder / "state.json")
+        _publish(temporary, folder / "state.json")
 
 
 def read_record() -> dict | None:
@@ -212,11 +246,15 @@ def _install_verified(package, home, installer, version):
     installer(package, home)
     if installed_version(home) != version:
         raise UpdateError("unexpected installed version")
+    files = _installed_files(installed_dir(home))
     with zipfile.ZipFile(package) as archive:
+        expected = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+        if len(files) != len(expected) or files.keys() != set(expected):
+            raise UpdateError("installed dock file list differs from the package")
         for entry in archive.infolist():
             if entry.is_dir():
                 continue
-            path = installed_dir(home) / entry.filename
+            path = files[entry.filename]
             if (path.is_symlink() or not path.is_file() or path.stat().st_size != entry.file_size
                     or path.read_bytes() != archive.read(entry)):
                 raise UpdateError("installed dock differs from the package")

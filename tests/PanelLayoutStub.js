@@ -1,6 +1,7 @@
 var messages = [];
 var removed = [];
 var applicationVersion = "6.7.5";
+var screenCount = 8;
 var knownWidgetTypes = __TYPES__;
 var fakeForeignChange = false;
 var fakeFailType = "";

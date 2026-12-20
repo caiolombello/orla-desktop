@@ -11,10 +11,10 @@ ColumnLayout {
     readonly property var choices: Catalog.entries()
     readonly property string previewId: {
         if (!preset.hasPreview) return "";
-        const appearance = JSON.stringify(preset.appearance.effective);
-        const widgets = JSON.stringify(preset.previewWidgets);
-        const entry = choices.find(option => JSON.stringify(option.payload.appearance) === appearance
-            && JSON.stringify(option.payload.widgets) === widgets);
+        const preview = Preset.capture(preset.appearance.effective, preset.previewWidgets);
+        if (!preview.value) return "";
+        const portable = JSON.stringify(preview.value);
+        const entry = choices.find(option => JSON.stringify(option.payload) === portable);
         return entry ? entry.id : "";
     }
     signal focusRequested(var control, var owner)
@@ -103,7 +103,7 @@ ColumnLayout {
         text: checked ? qsTr("Recolher presets e aparência portátil") : qsTr("Presets e aparência portátil")
         checkable: true
         Accessible.description: (checked ? qsTr("Seção expandida.") : qsTr("Seção recolhida."))
-            + " " + qsTr("Quatro opções: Essencial, Maré, Estúdio e Jogo.")
+            + " " + controls.choices.map(option => controls.nameFor(option.id)).join(", ")
         KeyNavigation.tab: controls.catalogOpen && controls.preset.managed ? choicesRepeater.itemAt(0)
             : controls.preset.managed ? null : catalogProfiles
         onCheckedChanged: controls.setCatalogOpen(checked)
@@ -208,7 +208,7 @@ ColumnLayout {
             id: disclosure
             objectName: "appearancePresetJSON"
             Layout.fillWidth: true
-            text: checked ? qsTr("Recolher aparência portátil") : qsTr("Aparência portátil experimental")
+            text: checked ? qsTr("Recolher aparência portátil") : qsTr("Aparência portátil")
             checkable: true
             Accessible.description: checked ? qsTr("Seção expandida") : qsTr("Seção recolhida")
             KeyNavigation.tab: controls.portableOpen ? exporter : null

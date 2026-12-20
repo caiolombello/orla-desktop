@@ -1,26 +1,28 @@
-# Temas declarativos experimentais / Experimental declarative themes
+# Temas e presets portáteis / Portable themes and presets
 
-**PT-BR:** `0.1-experimental` é a versão deste formato de dados, independente da
-versão do Orla. Pode mudar antes da estabilização. O applet agora aceita JSON
-colado ou importado de um arquivo local no painel recolhível **Tema JSON experimental** e permite
-usar os dez tokens na prévia. Isso não instala um tema: aplicar salva somente a
-aparência normal do perfil atual, sem documento ou metadados externos. O kit de
-CLI continua validando e empacotando arquivos. Seção abaixo descreve o consumidor
-no applet. Galeria, autoria guiada e qualificação nativa completa
-de contraste/foco continuam pendentes. C1, X1 e DX2 seguem parciais.
+O código-fonte aceita os formatos `1.0` e `0.1-experimental`. A versão **1.0 do formato**
+é candidata para validação externa. A [beta pública 0.3.0](validation/release-0.3.0.md)
+lê somente `0.1-experimental`. Use [Maré](../themes/examples/mare.json) para
+testar com a beta e [Essencial](../themes/examples/essential.json) para criar
+um tema no novo formato. Os dois usam as mesmas regras de validação.
 
-**EN:** `0.1-experimental` versions this data format independently of the Orla app.
-It may change before stabilization. The current source applet accepts pasted or locally imported JSON
-in a collapsible **Experimental JSON theme** section and previews its ten tokens.
-This does not install a theme: Apply saves only the current profile's ordinary
-appearance, without the external document or metadata. The CLI kit still
-validates and packs files. Gallery, guided authoring and full native
-contrast/focus qualification remain pending. C1, X1 and DX2 remain partial.
+O editor exporta presets em `1.0`. Para compartilhar com a beta, faça uma cópia
+e troque `formatVersion` por `0.1-experimental` na raiz e em `appearance`.
+Em um tema, troque apenas o campo da raiz. A versão do tema definida pelo autor
+fica em `version`. O formato local dos perfis permanece inalterado, inclusive
+depois de aplicar um preset novo e reinstalar uma versão anterior da dock.
+
+Source builds read both versions and export portable presets in `1.0`.
+The format is a candidate for external validation. For beta 0.3.0 use the
+Maré example or set `formatVersion` to `0.1-experimental` in a copy of the
+document, including the nested appearance in a preset. Saved profiles retain
+their current storage format. The CLI and D-Bus response envelopes keep their
+own version. Read `theme.formatVersion` for the validated document version.
 
 ## Applet preview / Prévia no applet
 
-In Appearance settings, expand **Experimental JSON theme**, choose **Import file…**
-or paste a complete `0.1-experimental` document, then choose **Use in preview**. Parsing is explicit;
+In Appearance settings, expand **Tema em JSON**, choose **Import file…**
+or paste a complete `1.0` or `0.1-experimental` document, then choose **Use in preview**. Parsing is explicit;
 editing the text alone never previews it. The imported ten tokens replace the
 current temporary appearance draft while retaining its valid base preset. You
 can continue editing tokens, then use the existing Apply, Undo, Cancel or Escape
@@ -75,13 +77,13 @@ the new service, editor, captures and remaining Wayland gates.
 
 ## Aparência portátil / Portable appearance
 
-O módulo recolhível **Aparência portátil experimental**, na aba Aparência, exporta o estado salvo da aparência e a ordem/visibilidade dos sete widgets. A exportação não inclui apps fixados, nome/ID de perfil, eventos, contexto, caminhos ou dados de integrações. O campo de saída permite selecionar e copiar manualmente; não lê arquivos nem grava automaticamente no clipboard.
+O módulo recolhível **Aparência portátil**, na aba Aparência, exporta o estado salvo da aparência e a ordem/visibilidade dos sete widgets. A exportação não inclui apps fixados, nome/ID de perfil, eventos, contexto, caminhos ou dados de integrações. O campo de saída permite selecionar e copiar manualmente; não lê arquivos nem grava automaticamente no clipboard.
 
 Para importar, use um perfil criado na aba Perfis, cole o documento e escolha **Usar na prévia**. Apenas colar não muda o dock. **Aplicar** salva aparência e widgets juntos no perfil atual; **Cancelar**, Escape ou fechar descartam a prévia; **Desfazer** restaura os dois campos enquanto o perfil/revisão não tiver mudado. Texto inválido não escreve e preserva a última prévia válida. As preferências anteriores podem ser exportadas; sua importação exige criar ou escolher um perfil explicitamente.
 
-Este preset usa `kind: "orla-appearance-preset"` e `formatVersion: "0.1-experimental"`. É um documento separado do tema com autoria descrito abaixo. O [schema de preset](../themes/schema/appearance-preset-0.1-experimental.schema.json) exige `appearance` com os dez tokens/baseTheme e `widgets` com cada ID conhecido exatamente uma vez; a ordem da lista é a ordem da dock. Versão, campos extras, duplicatas, tipos/ranges inválidos e entrada acima dos limites do parser são rejeitados. O formato continua experimental.
+Este preset usa `kind: "orla-appearance-preset"` e a mesma versão na raiz e em `appearance.formatVersion`. É um documento separado do tema com autoria descrito abaixo. O [schema de preset 1.0](../themes/schema/appearance-preset-1.0.schema.json) exige `appearance` com os dez tokens/baseTheme e `widgets` com cada ID conhecido exatamente uma vez; a ordem da lista é a ordem da dock. Versão, campos extras, duplicatas, tipos/ranges inválidos e entrada acima dos limites do parser são rejeitados. O [schema da beta](../themes/schema/appearance-preset-0.1-experimental.schema.json) continua disponível.
 
-The expandable **Experimental portable appearance** module exports saved appearance and the order/visibility of the seven widgets. Copy the selectable output manually. To import, explicitly create or choose a managed profile, paste the document and choose **Use in preview**. Apply commits appearance and widgets together; Cancel/Escape discard, and Undo restores both while the profile/revision is unchanged. This separate experimental preset contains presentation data only; it is not a theme with authorship or a profile backup.
+The expandable **Aparência portátil** module exports saved appearance and the order/visibility of the seven widgets. Copy the selectable output manually. To import, explicitly create or choose a managed profile, paste the document and choose **Use in preview**. Apply commits appearance and widgets together; Cancel/Escape discard, and Undo restores both while the profile/revision is unchanged. This separate preset contains presentation data only; it is not a theme with authorship or a profile backup.
 
 ## Autoria / Authoring
 
@@ -106,6 +108,18 @@ to the explicit output directory. Existing output files are preserved: choose a
 new directory to pack again. The input and final output directory cannot be
 symlinks. No archive extraction, discovery or installation occurs.
 
+### Conferir e remover um tema
+
+1. No checkout atual, valide sua cópia com `python3 scripts/themes.py validate meu-tema.json`.
+2. Em **Aparência → Tema em JSON**, importe o arquivo, confira autoria e licença
+   e use a prévia. Cancele uma vez para confirmar que o perfil não mudou.
+3. Importe de novo e aplique. Feche e reabra a configuração para conferir o
+   resultado. A dock guarda só os valores de aparência. O arquivo pode ser
+   removido sem afetar o perfil.
+4. Use **Desfazer** enquanto a revisão anterior estiver disponível. Para uma
+   cópia duradoura, exporte o preset anterior antes de aplicar e guarde-o.
+   **Restaurar** usa as preferências de base, que podem diferir desse preset.
+
 ## Contrato / Contract
 
 Use um objeto JSON com todos os campos abaixo, sem campos extras em qualquer
@@ -113,7 +127,7 @@ objeto. Use a JSON object with every field below and no additional object fields
 
 | Campo / Field | Regra / Rule |
 |---|---|
-| `formatVersion` | String literal `0.1-experimental` |
+| `formatVersion` | String literal `1.0` or `0.1-experimental` |
 | `id` | 1–120 characters; lowercase ASCII reverse-domain labels, e.g. `org.example.my-theme`; labels start with a letter, contain letters/digits and internal single hyphens; at least two labels |
 | `name`, `author` | 1–120 characters; plain text under the character rule below |
 | `license` | 1–80 characters; explicit plain-text declaration, e.g. `MIT` or `GPL-3.0-or-later`; validation does not verify redistribution rights |
@@ -151,7 +165,7 @@ without a BOM, at most 65,536 bytes and four object/array levels (a valid theme
 uses two). Duplicate keys, NaN, Infinity and numbers overflowing to infinity are
 rejected. Only regular input files are read, with bounded reads.
 
-O [schema JSON](../themes/schema/theme-0.1-experimental.schema.json) descreve
+O [schema 1.0](../themes/schema/theme-1.0.schema.json), assim como o [schema da beta](../themes/schema/theme-0.1-experimental.schema.json), descreve
 exatamente os campos, tipos e valores aceitos após parse. Limites de bytes,
 UTF-8, duplicatas e profundidade são regras obrigatórias do parser e não são
 expressáveis apenas pelo JSON Schema; `x-maxBytes`/`x-maxDepth` são anotações.
@@ -165,7 +179,7 @@ are annotations. Use the CLI or Python parser for complete validation.
 The canonical Python implementation now ships in
 `package/contents/code/theme_format.py`. The `scripts/themes.py` facade retains
 the CLI and documented exports below, including when called from another working
-directory. The format and validation rules are unchanged.
+directory. Packing preserves the source document version.
 
 `from scripts import themes` exposes these experimental functions:
 

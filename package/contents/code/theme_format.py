@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate experimental, data-only Orla themes. No code is loaded or executed."""
+"""Validate data-only Orla themes. No code is loaded or executed."""
 
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ import stat
 import sys
 
 
+# Keep the CLI and worker response envelope compatible with beta clients.
 FORMAT_VERSION = "0.1-experimental"
+THEME_VERSIONS = ("1.0", "0.1-experimental")
 MAX_BYTES = 65536
 MAX_DEPTH = 4
 ID_PATTERN = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)+"
@@ -60,9 +62,9 @@ def validate_theme(value: object) -> dict:
     """Return a new, canonical theme dictionary or raise ThemeError."""
     source = _object(value, "$", ROOT_FIELDS)
     result = {}
-    if source["formatVersion"] != FORMAT_VERSION:
-        raise ThemeError("$/formatVersion", "format_version", f"Use {FORMAT_VERSION}.")
-    result["formatVersion"] = FORMAT_VERSION
+    if source["formatVersion"] not in THEME_VERSIONS:
+        raise ThemeError("$/formatVersion", "format_version", "Use 1.0 or 0.1-experimental.")
+    result["formatVersion"] = source["formatVersion"]
     for key, pattern, maximum in (
         ("id", ID_PATTERN, 120), ("name", TEXT_PATTERN, 120),
         ("author", TEXT_PATTERN, 120), ("license", TEXT_PATTERN, 80),
@@ -229,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
             if machine_output:
                 print(json.dumps({"valid": True, "formatVersion": FORMAT_VERSION, "theme": theme}, ensure_ascii=False))
             else:
-                print(f"Valid experimental theme: {theme['id']} ({theme['version']})")
+                print(f"Valid Orla theme: {theme['id']} ({theme['version']})")
         else:
             print(pack_theme(arguments.file, arguments.output))
     except ThemeError as error:

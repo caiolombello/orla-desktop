@@ -55,6 +55,15 @@ class ThemeConsumerTests(unittest.TestCase):
     def example(self):
         return json.loads(next((ROOT / "themes/examples").glob("*.json")).read_text())
 
+    def test_portable_theme_versions_preserve_identity_and_limits(self):
+        for version in ("0.1-experimental", "1.0"):
+            theme = dict(self.example(), formatVersion=version)
+            self.assertEqual(self.differential(json.dumps(theme))["value"]["formatVersion"], version)
+            theme["tokens"]["opacity"] = 0.39
+            self.assertNotIn("value", self.differential(json.dumps(theme)))
+        for version in ("1.1", 1, ["1.0"]):
+            self.assertNotIn("value", self.differential(json.dumps(dict(self.example(), formatVersion=version))))
+
     def test_contract_corpus_matches_python_acceptance_and_canonicalization(self):
         base = self.example()
         for key in python_theme.ROOT_FIELDS:

@@ -456,22 +456,38 @@ class ContextsDockTests(unittest.TestCase):
         selector.forceActiveFocus(Qt.TabFocusReason)
         QTest.qWait(80)
         self.saved_press(selector)
-        QTest.qWait(200)
         # Read Qt visual geometry in QML: wrapping all private QQuickMenuItem
         # descendants through PySide childItems can abort in Qt6.11.2/Shiboken.
-        tops = json.loads(self.evaluate("""(function(){
+        geometry = """(function(){
+            if (!popup.opened) return "[]";
             const menu = popup.contentItem, pending = [menu], rows = [];
             while (pending.length) {
                 const item = pending.pop();
                 pending.push(...Array.from(item.children));
                 if (!item.objectName.startsWith('savedContextOption')) continue;
                 const top = item.mapToItem(menu,0,0).y;
-                if (item.visible && top >= 0 && top < menu.height) rows.push([item.objectName,top]);
+                if (item.visible && top >= 0 && top < menu.height)
+                    rows.push([item.objectName, top, item.height]);
             }
             return JSON.stringify(rows);
-        })()""", selector))
-        self.assertGreater(len(tops),1)
-        self.assertEqual(len({top for _,top in tops}),len(tops), "Native menu rows overlap: " + str(tops))
+        })()"""
+        # Wait for an unchanged layout, independently of whether it overlaps.
+        # A delegate being incubated can still be at y=0 on the first frame.
+        rows, stable = [], 0
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            QTest.qWait(40)
+            current = sorted(json.loads(self.evaluate(geometry, selector)), key=lambda row: row[1])
+            stable = stable + 1 if current == rows and len(rows) > 1 else 0
+            rows = current
+            if stable >= 2:
+                break
+        self.assertGreaterEqual(stable, 2, f"Native menu did not settle: {rows}")
+        for index, (_, top, height) in enumerate(rows):
+            self.assertGreater(height, 0)
+            if index:
+                _, previous, previous_height = rows[index - 1]
+                self.assertGreaterEqual(top, previous + previous_height, f"Native menu rows overlap: {rows}")
         self.assertEqual(selector.property("currentIndex"), -1)
         self.assertFalse(self.saved_control("savedContextQuestion").isVisible())
 
@@ -1002,16 +1018,27 @@ class ContextsDockTests(unittest.TestCase):
         self.assertTrue(selector.property("activeFocus"))
         option = self.evaluate("popup.contentItem.itemAtIndex(1)", selector)
         self.assertIsNotNone(option)
+        destroyed = QSignalSpy(option.destroyed)
+
+        def press_closed_option():
+            # KDE can destroy the delegate on close. Exercise retained options
+            # (Fusion) and ensure a disposed option is no longer exposed.
+            if destroyed.count():
+                self.assertIsNone(self.evaluate("popup.contentItem.itemAtIndex(1)", selector))
+            else:
+                self.accessible_press(option)
+
         self.accessible_press(selector)
         QTest.qWait(150)
-        self.accessible_press(option)
+        self.assertFalse(self.evaluate("popup.visible", selector))
+        press_closed_option()
         other.forceActiveFocus(Qt.TabFocusReason)
         QTest.qWait(40)
         self.assertTrue(other.property("activeFocus"))
         self.assertFalse(self.evaluate("popup.visible", selector))
         self.window.findChild(QQuickItem, "settingsTabs").setProperty("currentIndex", 0)
         self.accessible_press(selector)
-        self.accessible_press(option)
+        press_closed_option()
         QTest.qWait(40)
         self.assertFalse(self.evaluate("popup.visible", selector))
         self.assertEqual(self.configuration_snapshot(), before)

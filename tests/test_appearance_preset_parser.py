@@ -54,10 +54,19 @@ class AppearancePresetParserTests(unittest.TestCase):
         expected = copy.deepcopy(value)
         expected["appearance"]["tokens"]["foreground"] = "#252b35"
         captured = self.call("captureResult", value["appearance"], value["widgets"])
-        self.assertEqual(captured, {"value": expected, "error": "", "errors": []})
+        portable = copy.deepcopy(expected)
+        portable["formatVersion"] = portable["appearance"]["formatVersion"] = "1.0"
+        self.assertEqual(captured, {"value": portable, "error": "", "errors": []})
+        self.assertEqual(self.call("parseResult", self.call("serialized", portable)), captured)
+        for outer, inner in (("1.0", "0.1-experimental"), ("0.1-experimental", "1.0"), ("1.1", "1.1")):
+            mixed = copy.deepcopy(expected)
+            mixed["formatVersion"] = outer
+            mixed["appearance"]["formatVersion"] = inner
+            self.assertNotIn("value", self.call("parseResult", json.dumps(mixed)))
+        # Existing beta files still round-trip without an implicit migration.
         serialized = self.call("serialized", value)
         self.assertEqual(serialized, json.dumps(expected, separators=(",", ":")))
-        self.assertEqual(self.call("parseResult", serialized), captured)
+        self.assertEqual(self.call("parseResult", serialized)["value"], expected)
 
     def catalog(self, expression):
         component = QQmlComponent(self.engine)
@@ -91,8 +100,8 @@ class AppearancePresetParserTests(unittest.TestCase):
                     ('glass', dict(mare, spacing=4, iconSize=48), ['music', 'clock', 'systemBattery', 'pomodoro'], 0)]
         for entry, (base, tokens, order, visible) in zip(entries, expected):
             with self.subTest(id=entry['id']):
-                payload = {'formatVersion': '0.1-experimental', 'kind': 'orla-appearance-preset',
-                           'appearance': {'formatVersion': '0.1-experimental', 'baseTheme': base, 'tokens': tokens},
+                payload = {'formatVersion': '1.0', 'kind': 'orla-appearance-preset',
+                           'appearance': {'formatVersion': '1.0', 'baseTheme': base, 'tokens': tokens},
                            'widgets': [{'id': widget, 'visible': index < visible}
                                        for index, widget in enumerate(order + ['quota', 'peripherals', 'recording'])]}
                 self.assertEqual(set(entry), {'id', 'payload'})

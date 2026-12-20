@@ -89,8 +89,11 @@ QtObject {
         }
         const parsed = Preset.parse(inputText);
         if (!parsed.value) { pending = inputText.length > 0; error = parsed.error; return false; }
+        // A rollback to the beta must still read the profile after Apply.
+        const localAppearance = Appearance.copy(parsed.value.appearance);
+        localAppearance.formatVersion = Appearance.formatVersion;
         const intent = {scope:scope, revision:revision, generation:++internal.generation,
-            appearance:Appearance.copy(parsed.value.appearance), widgets:Profiles.copy(parsed.value.widgets)};
+            appearance:localAppearance, widgets:Profiles.copy(parsed.value.widgets)};
         const oldDraft = appearance.draft;
         appearance.defaultsDraft = false;
         if (!live(intent) || appearance.draft !== oldDraft) return false;

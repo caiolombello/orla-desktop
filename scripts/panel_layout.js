@@ -61,6 +61,16 @@
         return panel;
     }
     if (["6.7.5", "6.8.3", "6.8.4"].indexOf(applicationVersion) < 0) throw new Error("unsupported Plasma version");
+    // Plasma 6.8.4 can retain a panel after its output disappears. Reading
+    // its height can crash plasmashell. screenGeometry may return a fallback.
+    const count = screenCount;
+    if (!Number.isInteger(count) || count < 1 || panels().some(panel => {
+        const id = panel.screen;
+        return !Number.isInteger(id) || id < 0 || id >= count;
+    })) {
+        print(JSON.stringify({error:"panel_output_unavailable"}));
+        return;
+    }
     if (request.operation === "inspect") {
         print(JSON.stringify(inventory(request.connector)));
         return;

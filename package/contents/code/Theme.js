@@ -1,7 +1,9 @@
 .pragma library
 .import "Appearance.js" as Appearance
 
-// Internal experimental consumer. All input remains data; no file or code loading.
+// The portable file version is independent of local profile storage.
+var portableVersion = "1.0";
+var legacyVersion = "0.1-experimental";
 var maxBytes = 65536;
 var rootFields = ["formatVersion", "id", "name", "author", "license", "version", "tokens"];
 var tokenFields = ["foreground", "muted", "accent", "surface", "border", "radius", "spacing", "opacity", "iconSize", "reducedMotion"];
@@ -22,9 +24,9 @@ function objectError(value, field, keys) {
 function validate(value) {
     const envelopeError = objectError(value, "$", rootFields);
     if (envelopeError) return envelopeError;
-    if (value.formatVersion !== Appearance.formatVersion)
-        return failure("$/formatVersion", "format_version", "Use o formato 0.1-experimental.");
-    const result = {formatVersion: Appearance.formatVersion};
+    if (value.formatVersion !== portableVersion && value.formatVersion !== legacyVersion)
+        return failure("$/formatVersion", "format_version", "Use o formato 1.0 ou 0.1-experimental.");
+    const result = {formatVersion: value.formatVersion};
     const plain = /^[A-Za-z0-9À-ÖØ-öø-ÿ.,_+\-](?:[A-Za-z0-9À-ÖØ-öø-ÿ.,_+\- ]*[A-Za-z0-9À-ÖØ-öø-ÿ.,_+\-])?(?![\s\S])/;
     const entries = [
         ["id", /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)+(?![\s\S])/, 120],
