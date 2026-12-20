@@ -119,6 +119,18 @@ class MacosLookTests(unittest.TestCase):
         config.read(self.base / "config" / name)
         return {section: dict(config[section]) for section in config.sections()}
 
+    def test_incomplete_tray_restore_is_reported_and_keeps_backups(self):
+        folder = self.base / "state/orla"
+        folder.mkdir(exist_ok=True)
+        values = dict(extraItems=["org.kde.plasma.notifications"], knownItems=[], hiddenItems=[], shownItems=[])
+        original = json.dumps({"previous": {"98765": values}})
+        files = [folder / name for name in ("menu-bar-tray.json", "macos-notifications.json")]
+        for file in files:
+            file.write_text(original)
+        self.run_script("macos_look.py", "restore", expect=1)
+        for file in files:
+            self.assertEqual(file.read_text(), original)
+
     def test_apply_then_restore_returns_every_setting(self):
         before_kwin, before_plasma = self.ini("kwinrc"), self.ini("plasmarc")
         self.run_script("macos_look.py", "apply")

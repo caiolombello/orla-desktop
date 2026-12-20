@@ -14,7 +14,8 @@ import caiodock
 # The optional menu/window need bar/ and workspace/, which are not bundled.
 # Design checks and the gallery compare the bar and launcher token copies too.
 SOURCE_ONLY_DESKTOP = frozenset(("scripts/updates_desktop.py", "scripts/updates_desktop_state.py"))
-SOURCE_ONLY_TESTS = frozenset(("tests/native/layout_cycle.py", "tests/native/run_layout_cycle.sh",
+SOURCE_ONLY_TESTS = frozenset(("tests/native/notification_cycle.py", "tests/native/layout_cycle.py",
+                               "tests/native/run_layout_cycle.sh",
                                "tests/test_workspace_setup.py", "tests/test_workspace_view.py",
                                "tests/test_workspace_entry.py", "tests/test_workspace_package.py",
                                "tests/test_workspace_install.py",

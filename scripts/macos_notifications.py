@@ -4,7 +4,7 @@
   macos_notifications.py install   install or update Orla Notifications from this checkout
   macos_notifications.py apply     in each system tray that shows KDE's notifications
                                    applet, put Orla Notifications in its place
-  macos_notifications.py restore   the tray item lists saved before the first apply
+  macos_notifications.py restore   restore the saved presenter without reverting other tray items
   macos_notifications.py status    the presenter configured in each tray
 
 Only one presenter may show popups, so this replaces the tray item instead of
@@ -36,27 +36,45 @@ SCRIPT = """
 var input = %s;
 var KEYS = ["extraItems", "hiddenItems", "shownItems", "knownItems"];
 var trays = [];
+var targets = [];
 panels().forEach(function (panel) {
     panel.widgets().forEach(function (w) {
         if (w.type !== "org.kde.plasma.systemtray") return;
         w.currentConfigGroup = ["General"];
         var wanted = input.write ? input.write[String(w.id)] : null;
-        if (wanted) {
-            KEYS.forEach(function (key) { w.writeConfig(key, wanted[key]); });
-            if (typeof w.reloadConfig === "function") w.reloadConfig();
+        function readValues() {
+            var values = {};
+            KEYS.forEach(function (key) {
+                var value = w.readConfig(key, []);
+                var items = Array.isArray(value) ? value : value ? String(value).split(",") : [];
+                // Plasma 6.8.4 can return a single empty string for an unset visibility list.
+                var visibility = key === "hiddenItems" || key === "shownItems";
+                values[key] = visibility && items.length === 1 && items[0] === "" ? [] : items;
+            });
+            return values;
         }
-        var values = {};
-        KEYS.forEach(function (key) {
-            var value = w.readConfig(key, []);
-            var items = Array.isArray(value) ? value : value ? String(value).split(",") : [];
-            // Plasma 6.8.4 can return a single empty string for an unset visibility list.
-            var visibility = key === "hiddenItems" || key === "shownItems";
-            values[key] = visibility && items.length === 1 && items[0] === "" ? [] : items;
-        });
+        var values = readValues();
+        if (wanted) targets.push({widget: w, values: values, wanted: wanted, read: readValues});
         trays.push({id: w.id, panel: panel.id, values: values});
     });
 });
-print(JSON.stringify({trays: trays}));
+// Recheck every tray in the same Plasma invocation before the first write.
+if (input.write && (targets.length !== Object.keys(input.write).length || targets.some(function (target) {
+    var before = input.expected && input.expected[String(target.widget.id)];
+    return !before || KEYS.some(function (key) {
+        return JSON.stringify(before[key]) !== JSON.stringify(target.values[key]);
+    });
+}))) {
+    print(JSON.stringify({changed: true}));
+} else {
+    targets.forEach(function (target) {
+        var w = target.widget;
+        KEYS.forEach(function (key) { w.writeConfig(key, target.wanted[key]); });
+        if (typeof w.reloadConfig === "function") w.reloadConfig();
+        Object.assign(target.values, target.read());
+    });
+    print(JSON.stringify({trays: trays}));
+}
 """
 
 
@@ -64,8 +82,8 @@ class SwapError(Exception):
     pass
 
 
-def render(write: dict | None = None) -> str:
-    return SCRIPT % json.dumps({"write": write})
+def render(write: dict | None = None, expected: dict | None = None) -> str:
+    return SCRIPT % json.dumps({"write": write, "expected": expected})
 
 
 def _items(value: object) -> list[str]:
@@ -87,6 +105,8 @@ def parse_reply(output: str) -> dict:
         reply = json.loads(result[0])
     except (ValueError, SyntaxError) as exc:
         raise SwapError("invalid Plasma script reply") from exc
+    if reply == {"changed": True}:
+        raise SwapError("tray settings changed during the operation; retry")
     trays = reply.get("trays") if isinstance(reply, dict) else None
     if not isinstance(trays, list) or len(trays) > 16:
         raise SwapError("invalid Plasma script reply")
@@ -100,9 +120,9 @@ def parse_reply(output: str) -> dict:
     return result
 
 
-def evaluate(write: dict | None = None) -> dict:
+def evaluate(write: dict | None = None, *, expected: dict | None = None) -> dict:
     command = ["gdbus", "call", "--session", "--timeout", "8", "--dest", "org.kde.plasmashell",
-               "--object-path", "/PlasmaShell", "--method", "org.kde.PlasmaShell.evaluateScript", render(write)]
+               "--object-path", "/PlasmaShell", "--method", "org.kde.PlasmaShell.evaluateScript", render(write, expected)]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -161,12 +181,28 @@ def _state_file() -> Path:
     return base / "orla" / "macos-notifications.json"
 
 
-def _saved() -> dict | None:
-    path = _state_file()
+def saved_trays(path: Path) -> dict | None:
     if not path.exists():
         return None
-    previous = json.loads(path.read_text(encoding="utf-8"))["previous"]
-    return {tray: {key: _items(values[key]) for key in KEYS} for tray, values in previous.items()}
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"))["previous"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise SwapError("invalid saved tray settings") from exc
+    if not isinstance(previous, dict) or not previous:
+        raise SwapError("invalid saved tray settings")
+    for tray, values in previous.items():
+        if not re.fullmatch(r"[0-9]+", tray) or not isinstance(values, dict) or set(values) != set(KEYS):
+            raise SwapError("invalid saved tray settings")
+        for key in KEYS:
+            _items(values[key])
+    return previous
+
+
+def _saved() -> dict | None:
+    previous = saved_trays(_state_file())
+    if previous and any(KDE not in values["extraItems"] for values in previous.values()):
+        raise SwapError("invalid saved notification settings")
+    return previous
 
 
 def _save(previous: dict) -> None:
@@ -193,10 +229,26 @@ def apply() -> dict:
         _save(previous)
     writes = {tray: swapped(values, KDE, ORLA) for tray, values in targets.items()}
     writes.update({tray: repaired(values, previous[tray]) for tray, values in lost.items()})
-    after = evaluate(writes)
-    if any(KDE in after[tray]["extraItems"] or ORLA not in after[tray]["extraItems"] for tray in writes):
+    after = evaluate(writes, expected=current)
+    if any(tray not in after or KDE in after[tray]["extraItems"] or ORLA not in after[tray]["extraItems"]
+           for tray in writes):
         raise SwapError("the tray did not take Orla Notifications")
     return after
+
+
+def restored(current: dict, previous: dict) -> dict:
+    """Restore presenter placement, retaining newer changes to every other item."""
+    result = {}
+    for key in KEYS:
+        original = previous[key]
+        items = [item for item in current[key] if item not in (KDE, ORLA)]
+        # A package update may have removed Orla or moved it to the end.
+        # Put the original presenter back at its saved index if still possible.
+        for index, item in enumerate(original):
+            if item in (KDE, ORLA):
+                items.insert(index, item)
+        result[key] = _items(items)
+    return result
 
 
 def restore() -> dict:
@@ -204,10 +256,12 @@ def restore() -> dict:
     if saved is None:
         raise SwapError("nothing saved to restore")
     current = evaluate()
-    present = {tray: values for tray, values in saved.items() if tray in current}
-    after = evaluate(present) if present else current
-    if any(after[tray] != values for tray, values in present.items()):
-        raise SwapError("the tray did not take its saved items back")
+    if saved.keys() - current.keys():
+        raise SwapError("a saved system tray is missing; restore it first and retry")
+    writes = {tray: restored(current[tray], values) for tray, values in saved.items()}
+    after = evaluate(writes, expected=current)
+    if any(after.get(tray) != values for tray, values in writes.items()):
+        raise SwapError("the tray did not take its saved presenter back")
     _state_file().unlink()
     return after
 

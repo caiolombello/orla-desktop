@@ -127,13 +127,20 @@ a mesma escolha de exibir ou ocultar:
 python3 scripts/macos_notifications.py install   # instala/atualiza o applet deste checkout
 python3 scripts/macos_notifications.py apply     # troca o applet do KDE pelo Orla na bandeja
 python3 scripts/macos_notifications.py status
-python3 scripts/macos_notifications.py restore   # devolve as listas da bandeja salvas
+python3 scripts/macos_notifications.py restore   # restaura o apresentador anterior
 ```
 
 As listas da bandeja (`extraItems`, `hiddenItems`, `shownItems`,
 `knownItems`) ficam em `~/.local/state/orla/macos-notifications.json` antes da
-primeira troca. A troca passa pelos scripts do Plasma, e a bandeja carrega e
-descarrega os applets na hora. O applet também aparece em "Mostrar
+primeira troca. Na versão em desenvolvimento, a restauração recupera a posição e
+a visibilidade do apresentador, preservando as mudanças posteriores nos outros
+itens. Se faltar uma bandeja salva, recupere-a antes de repetir a operação.
+Se a configuração mudar durante a leitura, confira o estado e tente novamente.
+Os dois casos preservam a cópia de recuperação.
+
+No Plasma 6.8.4, o apresentador anterior pode permanecer carregado até o
+próximo login ou reinício do Plasma. O comando `status` lê a configuração.
+O applet também aparece em "Mostrar
 alternativas…" do applet de notificações do KDE (`X-Plasma-Provides`).
 
 Atualizar ou remover o pacote de um applet da bandeja faz a bandeja esquecê-lo.

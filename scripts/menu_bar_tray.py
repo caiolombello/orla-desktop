@@ -19,7 +19,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from macos_notifications import KEYS, SwapError, _items, evaluate  # noqa: E402
+from macos_notifications import KEYS, SwapError, evaluate, saved_trays  # noqa: E402
 
 TIDY = ("org.kde.plasma.brightness", "org.kde.plasma.clipboard")
 
@@ -39,11 +39,7 @@ def _state_file() -> Path:
 
 
 def _saved() -> dict | None:
-    path = _state_file()
-    if not path.exists():
-        return None
-    previous = json.loads(path.read_text(encoding="utf-8"))["previous"]
-    return {tray: {key: _items(values[key]) for key in KEYS} for tray, values in previous.items()}
+    return saved_trays(_state_file())
 
 
 def _save(previous: dict) -> None:
@@ -64,8 +60,8 @@ def apply() -> dict:
     previous = {**{tray: current[tray] for tray in targets}, **saved}
     if previous != saved:
         _save(previous)
-    after = evaluate({tray: tidied(values) for tray, values in targets.items()})
-    if any(tidied(after[tray]) != after[tray] for tray in targets):
+    after = evaluate({tray: tidied(values) for tray, values in targets.items()}, expected=current)
+    if any(tray not in after or tidied(after[tray]) != after[tray] for tray in targets):
         raise SwapError("the tray did not take the hidden items")
     return after
 
@@ -75,15 +71,16 @@ def restore() -> dict:
     if saved is None:
         raise SwapError("nothing saved to restore")
     current = evaluate()
+    if saved.keys() - current.keys():
+        raise SwapError("a saved system tray is missing; restore it first and retry")
     # Unhide only what apply hid; keep any other change made since then.
     writes = {}
     for tray, values in saved.items():
-        if tray in current:
-            added = [item for item in TIDY if item not in values["hiddenItems"]]
-            hidden = [item for item in current[tray]["hiddenItems"] if item not in added]
-            writes[tray] = dict(current[tray], hiddenItems=hidden)
-    after = evaluate(writes) if writes else current
-    if any(after[tray]["hiddenItems"] != values["hiddenItems"] for tray, values in writes.items()):
+        added = set(tidied(values)["hiddenItems"]) - set(values["hiddenItems"])
+        hidden = [item for item in current[tray]["hiddenItems"] if item not in added]
+        writes[tray] = dict(current[tray], hiddenItems=hidden)
+    after = evaluate(writes, expected=current)
+    if any(after.get(tray) != values for tray, values in writes.items()):
         raise SwapError("the tray did not take its saved items back")
     _state_file().unlink()
     return after

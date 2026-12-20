@@ -52,6 +52,43 @@ dos botões de personalização, aplicativos, relógio, foco e mídia. A tecla
 Menu abriu as ações e Escape devolveu o foco ao aplicativo. Esse ensaio
 não avaliou a voz nem a leitura de cada ação do menu em Wayland.
 
+## Verificações adicionais de 20/12/2026
+
+**Notificações.** No checkout, execute
+`bash tests/native/run_layout_cycle.sh --notifications` com os requisitos do
+ensaio de painéis, PyGObject, Gio e `busctl`. O teste usa uma sessão D-Bus
+privada, KWin Wayland, duas saídas virtuais e Plasma 6.8.4. A segunda saída
+usa escala de 150%. O observador do KWin conta janelas de notificação e
+verifica se alguma assume o foco.
+
+- Após a troca para o Orla e o reinício do shell isolado, o servidor inibido
+  suprimiu um aviso. Após a liberação, o teste permite um resumo temporário.
+- Doze substituições mantiveram o identificador e um único banner. Outro
+  aviso simultâneo levou a contagem a dois. O fechamento individual e a
+  expiração voltaram a zerá-la. Nenhum banner observado assumiu o foco.
+- A restauração preservou uma mudança posterior na visibilidade de outros
+  itens. Após novo reinício, a bandeja voltou ao KDE e exibiu um único aviso.
+
+Ainda faltam resposta inline, miniaturas, ações com mouse, conferência
+do histórico, uso prolongado e troca entre monitores físicos. O ensaio
+não mede a transição entre apresentadores antes de reiniciar o shell.
+
+**Launcher sem dock e sem barra.** O binário compilado de `cdf2a62` registrou
+o atalho gerenciado na sessão descartável. A invocação
+da ação pelo KGlobalAccel abriu a janela do launcher com a busca em foco,
+conferida por AT-SPI. A segunda invocação ocultou a janela. Uma cópia
+instrumentada do mesmo código mostrou o cálculo `745+123` passando de
+carregamento a `868` e a nova consulta `457+123` retornando `580`. A consulta
+`bateria` encontrou o comando de periféricos e Escape ocultou a janela.
+A entrada usou AT-SPI e eventos QtTest. Faltam o atalho em teclado físico,
+a disputa de foco com outro aplicativo e a execução do comando com serviço real.
+
+**Bateria.** Em duas ativações e duas atualizações de `SystemBattery.qml`,
+percentual, estado de carga e fonte de energia coincidiram com as consultas
+diretas ao UPower real. A desativação limpou a leitura. O componente rodou
+fora da tela, em perfil descartável. Faltam transições de energia e a
+apresentação na dock em uso.
+
 ## Evidências ainda necessárias
 
 Os [critérios da 1.0](../../ROADMAP.md#10--critérios-de-conclusão) continuam

@@ -62,7 +62,7 @@ class ReleaseBundleTests(unittest.TestCase):
                          "SharedControlCenterBarHarness.qml", "test_design_system.py", "design_gallery.py",
                          "native/control_center_audio.py", "native/control_center_audio_session.py",
                          "native/run_control_center_audio.py", "native/control_center_audio.conf.in",
-                         "native/layout_cycle.py", "native/run_layout_cycle.sh"):
+                         "native/notification_cycle.py", "native/layout_cycle.py", "native/run_layout_cycle.sh"):
                 (root / "tests" / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / "tests" / name).write_text("source-only fixture\n", encoding="utf-8")
             (root / "bar").mkdir()
@@ -126,7 +126,8 @@ class ReleaseBundleTests(unittest.TestCase):
                              "tests/test_shared_control_center.py", "tests/SharedControlCenterBarHarness.qml",
                              "tests/native/control_center_audio.py", "tests/native/control_center_audio_session.py",
                              "tests/native/run_control_center_audio.py", "tests/native/control_center_audio.conf.in",
-                             "tests/native/layout_cycle.py", "tests/native/run_layout_cycle.sh"):
+                             "tests/native/notification_cycle.py", "tests/native/layout_cycle.py",
+                             "tests/native/run_layout_cycle.sh"):
                     self.assertNotIn(prefix + name, archive.namelist())
                 unpacked = root / "unpacked"
                 archive.extractall(unpacked)
