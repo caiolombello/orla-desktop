@@ -1,5 +1,8 @@
 # Roadmap do Orla Desktop
 
+**20/12/2026 · [Qualificação da 0.4.0 em desenvolvimento](docs/validation/stable-qualification.md).**
+O ensaio de recuperação e a reconexão de uma tela virtual passaram. A versão pública continua na beta 0.3.0. Os critérios da 1.0 seguem em aberto.
+
 **19/12/2026 · [Primeira beta pública da dock](docs/validation/release-0.3.0.md).**
 A beta cobre a dock e as ferramentas do ZIP. A composição do Workspace, a barra e o launcher permanecem experimentais. O marco de distribuição por GitHub é independente da qualificação da KDE Store.
 
