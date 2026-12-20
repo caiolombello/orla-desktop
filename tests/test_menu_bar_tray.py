@@ -70,6 +70,15 @@ class MenuBarTrayTests(unittest.TestCase):
         self.assertFalse((self.base / "state/orla/menu-bar-tray.json").exists())
         self.assertIn("nothing saved", self.run_tray("restore", expect=1))
 
+    def test_restore_keeps_later_user_choice_for_previously_pinned_item(self):
+        brightness, clipboard = tray_script.TIDY
+        self.publish(dict(TRAY, shownItems=[brightness]))
+        self.run_tray("apply")
+        self.assertIn(clipboard, self.tray()["hiddenItems"])
+        self.publish(dict(self.tray(), shownItems=[], hiddenItems=[brightness, clipboard]))
+        self.run_tray("restore")
+        self.assertEqual(self.tray()["hiddenItems"], [brightness])
+
     def test_pinned_and_disabled_items_are_left_alone(self):
         tray = dict(TRAY, extraItems=["org.kde.plasma.volume", "org.kde.plasma.brightness"],
                     shownItems=["org.kde.plasma.volume", "org.kde.plasma.brightness"])

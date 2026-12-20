@@ -205,11 +205,18 @@ def main(argv: list[str]) -> int:
             _write(group, key, value, "krunnerrc", notify=True)
         state.unlink()
     # Each part restores only what it changed; an already restored part is fine.
-    _script("menu_bar_tray.py", "restore", allow_failure=True)
-    _script("macos_notifications.py", "restore", allow_failure=True)
+    pending = []
+    for script, backup in (("menu_bar_tray.py", "menu-bar-tray.json"),
+                           ("macos_notifications.py", "macos-notifications.json")):
+        if state.with_name(backup).exists() and _script(script, "restore", allow_failure=True):
+            pending.append(script)
     _script("menu_bar_clock.py", "restore", allow_failure=True)
     _script("window_decoration.py", "restore", allow_failure=True)
     _script("plasma_theme.py", "restore", allow_failure=True)
+    if pending:
+        print("macos_look: incomplete tray restore; saved settings retained. Retry restore with "
+              + ", ".join(pending), file=sys.stderr)
+        return 1
     return 0
 
 

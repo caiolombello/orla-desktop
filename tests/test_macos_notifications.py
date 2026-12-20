@@ -81,6 +81,71 @@ class MacosNotificationsTests(unittest.TestCase):
         self.assertFalse((self.base / "state/orla/macos-notifications.json").exists())
         self.assertIn("nothing saved", self.run_swap("restore", expect=1))
 
+    def test_restore_preserves_unrelated_changes_in_all_four_lists(self):
+        self.install()
+        self.publish(plasma())
+        self.run_swap("apply")
+        tray = self.tray()
+        tray["extraItems"].append("example.new")
+        tray["knownItems"].append("example.new")
+        tray["shownItems"].clear()
+        tray["hiddenItems"].append("org.kde.plasma.volume")
+        self.publish(plasma(tray))
+        self.run_swap("restore")
+        self.assertEqual(self.tray(), {
+            "extraItems": KDE_TRAY["extraItems"] + ["example.new"],
+            "knownItems": KDE_TRAY["knownItems"] + ["example.new"],
+            "shownItems": [],
+            "hiddenItems": [swap.KDE, "org.kde.plasma.volume"],
+        })
+
+    def test_restore_waits_for_all_saved_trays_before_writing(self):
+        self.install()
+        model = plasma()
+        widgets = model["panels"][0]["widgets"]
+        widgets.append(dict(widgets[0], id=9))
+        self.publish(model)
+        self.run_swap("apply")
+        saved = self.base / "state/orla/macos-notifications.json"
+        original = saved.read_bytes()
+        applied = json.loads((self.base / "state/fake-plasma.json").read_text())
+        self.publish(plasma(self.tray()))
+        self.assertIn("missing", self.run_swap("restore", expect=1))
+        self.assertEqual(saved.read_bytes(), original)
+        self.assertIn(swap.ORLA, self.tray()["extraItems"])
+        self.publish(applied)
+        self.run_swap("restore")
+        self.assertEqual(self.tray(), KDE_TRAY)
+        self.assertFalse(saved.exists())
+
+    def test_late_edit_on_second_tray_blocks_every_write(self):
+        model = plasma()
+        widgets = model["panels"][0]["widgets"]
+        edited = dict(KDE_TRAY, shownItems=["example.changed"])
+        widgets.append(dict(widgets[0], id=9, config={"General": edited}))
+        self.publish(model)
+        expected = {"7": KDE_TRAY, "9": KDE_TRAY}
+        writes = {key: swap.swapped(value, swap.KDE, swap.ORLA) for key, value in expected.items()}
+        result = subprocess.run(["gdbus", swap.render(writes, expected)], env=self.env,
+                                capture_output=True, text=True, check=True, timeout=20)
+        with self.assertRaisesRegex(swap.SwapError, "changed"):
+            swap.parse_reply(result.stdout)
+        self.assertEqual(json.loads((self.base / "state/fake-plasma.json").read_text()), model)
+
+    def test_incomplete_or_invalid_backup_never_changes_the_tray(self):
+        self.install()
+        self.publish(plasma())
+        self.run_swap("apply")
+        applied = self.tray()
+        saved = self.base / "state/orla/macos-notifications.json"
+        for raw in ("{", "null", '{"previous":{}}', '{"previous":{"7":{}}}',
+                    json.dumps({"previous": {"7": applied}})):
+            with self.subTest(raw=raw):
+                saved.write_text(raw)
+                self.assertIn("invalid saved", self.run_swap("restore", expect=1))
+                self.assertEqual(self.tray(), applied)
+                self.assertEqual(saved.read_text(), raw)
+
     def test_plasma_empty_visibility_lists_allow_swap_and_restore(self):
         self.install()
         self.publish(plasma(dict(KDE_TRAY, hiddenItems=[""], shownItems=[""])))
