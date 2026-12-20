@@ -1674,7 +1674,7 @@ class NativeTraySequenceReviewTests(unittest.TestCase):
 
     def native_engine(self, hidden=None, shown=None, variant=False):
         from PySide6.QtCore import QObject, Slot, qVersion
-        self.assertIn(qVersion(), ("6.11.2", "6.12.0"))
+        self.assertIn(qVersion(), ("6.11.2", "6.12.0", "6.12.1"))
         values = {"hiddenItems":[] if hidden is None else hidden, "shownItems":[] if shown is None else shown}
         class NativeTrayConfig(QObject):
             @Slot(str, result="QStringList")
