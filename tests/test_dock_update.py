@@ -114,6 +114,45 @@ class DockUpdateTests(unittest.TestCase):
                 self.assertEqual(self.installs, ["0.2.11"])
                 self.assertIsNone(dock_update.read_record())
 
+    def test_backup_cannot_silently_skip_linked_content(self):
+        root = dock_update.installed_dir(self.home)
+        (root / "contents/extra").symlink_to(self.home, target_is_directory=True)
+        with self.assertRaises(dock_update.UpdateError):
+            self.apply()
+        self.assertIsNone(dock_update.read_record())
+        self.assertEqual(self.installs, ["0.2.11"])
+
+    def test_stale_code_is_not_a_verified_update(self):
+        root = dock_update.installed_dir(self.home)
+        stale = root / "contents/code/stale.js"
+        stale.write_text("old")
+        with self.assertRaises(dock_update.UpdateRestored):
+            self.apply()
+        self.assertEqual(self.installs, ["0.2.11", "0.2.12", "0.2.11"])
+        self.assertEqual(stale.read_text(), "old")
+
+    def test_interrupted_install_blocks_reapply_and_recovers_without_network(self):
+        root = dock_update.installed_dir(self.home)
+        (root / "contents/__pycache__").mkdir()
+        (root / "contents/__pycache__/helper.cpython-311.pyc").write_bytes(b"cache")
+        def interrupted(package, home):
+            self.install(package, home)
+            (root / "metadata.json").unlink()
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            dock_update.apply(home=self.home, check=self.check, fetcher=self.fetcher,
+                              installer=interrupted, plasma=lambda: (6, 7, 5))
+        record = dock_update.read_record()
+        self.assertEqual(record["phase"], "installing")
+        self.files.clear()
+        with self.assertRaisesRegex(dock_update.UpdateError, "unfinished"):
+            self.apply()
+        self.assertEqual(dock_update.read_record(), record)
+        dock_update.rollback(home=self.home, installer=self.install)
+        self.assertEqual(dock_update.installed_version(self.home), "0.2.11")
+        self.assertEqual(dock_update.read_record()["phase"], "rolled_back")
+
     def test_a_failed_install_puts_the_previous_version_back(self):
         original = self.install
         calls = []
