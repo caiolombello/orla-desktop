@@ -84,7 +84,7 @@ class ReleaseBundleTests(unittest.TestCase):
             archive_path = root / "dist/orla-dock-1.2.3.zip"
             prefix = "orla-dock-1.2.3/"
             with zipfile.ZipFile(archive_path) as archive:
-                required = ("themes/examples/essential.json", "themes/examples/mare.json",
+                required = ("themes/community/README.md", "themes/examples/essential.json", "themes/examples/mare.json",
                             "themes/schema/theme-0.1-experimental.schema.json",
                             "themes/schema/theme-1.0.schema.json", "themes/schema/appearance-preset-1.0.schema.json",
                             "addons/schema/manifest-0.1.schema.json", "addons/fixtures/peripherals-0.1.json",

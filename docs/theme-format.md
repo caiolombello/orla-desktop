@@ -87,6 +87,9 @@ The expandable **Aparência portátil** module exports saved appearance and the 
 
 ## Autoria / Authoring
 
+Para criar seu primeiro tema e enviar uma contribuição, siga o
+[teste externo de autoria](../themes/community/README.md).
+
 Copie um [exemplo claro](../themes/examples/essential.json) ou
 [escuro](../themes/examples/mare.json), altere autoria, ID, licença e tokens.
 Copy a [light](../themes/examples/essential.json) or

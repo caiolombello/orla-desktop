@@ -1,6 +1,6 @@
 # Contributing to Orla Desktop
 
-Thanks for helping improve Orla. The project is an early alpha, so focused reports and small changes that include a clear reproduction path are especially useful.
+Thanks for helping improve Orla. The dock is in public beta, so focused reports and small changes that include a clear reproduction path are especially useful.
 
 ## Before opening an issue or pull request
 
@@ -9,7 +9,14 @@ Thanks for helping improve Orla. The project is an early alpha, so focused repor
 - Remove personal data from logs and screenshots. Do not attach calendar contents, window titles, account names, tokens, or full home-directory paths.
 - For a change, explain the user-visible behavior and any KDE/Plasma version assumptions. Keep unrelated refactors out of the patch.
 
-Reports, translations, accessibility feedback, documentation, synthetic test fixtures, and KDE/hardware validation are welcome today. The applet now accepts pasted JSON for an experimental theme preview; the data format, consumer UI and CLI remain experimental and are not a stable public API. Preview is memory-only and Apply saves the current profile's normal appearance, without retaining theme metadata. File import, theme gallery, extension tooling, a public SDK and catalog remain planned. See the [theme guide](docs/theme-format.md), [consumer validation](docs/validation/theme-consumer-0.2.6.md), and proposals for [UX/UI](docs/UX_UI.md), [extensions](docs/EXTENSIONS.md), [AI integrations](docs/AI_INTEGRATIONS.md), and [DX](docs/DX.md). Discuss changes to public contracts, permissions, or distribution before implementation, including an acceptance criterion and validation path.
+Reports, translations, accessibility feedback, documentation, synthetic test fixtures, and KDE/hardware validation are welcome today. The applet now accepts pasted JSON for an experimental theme preview; the data format, consumer UI and CLI remain experimental and are not a stable public API. Preview is memory-only and Apply saves the current profile's normal appearance, without retaining theme metadata. The source build also supports local file import. See the [theme guide](docs/theme-format.md), [consumer validation](docs/validation/theme-consumer-0.2.6.md), and proposals for [UX/UI](docs/UX_UI.md), [extensions](docs/EXTENSIONS.md), [AI integrations](docs/AI_INTEGRATIONS.md), and [DX](docs/DX.md). Discuss changes to public contracts, permissions, or distribution before implementation, including an acceptance criterion and validation path.
+
+## Test theme authoring
+
+Follow the [external theme trial in Portuguese](themes/community/README.md).
+The trial covers the 1.0 data format in the source build. The 0.3.0 dock
+requires the older format. You can validate and pack a theme offline on Linux
+with Python 3.10+ and share a focused contribution for independent reproduction.
 
 ## Local checks
 
