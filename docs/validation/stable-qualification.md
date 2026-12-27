@@ -22,7 +22,7 @@ esperado e o arquivo de configuração com uma referência sintética.
    e remover novamente.
 
 As três etapas passaram. A interrupção encerrou um processo, sem simular
-queda de energia. Ainda falta repetir com login gráfico e perfis reais.
+queda de energia. Falta repetir o ciclo completo com login gráfico e perfis reais.
 O SHA-256 do applet testado foi
 `1986c3a0221149043cc2223f20fa209404dcd4d51794304a9faf3036f4b6da6e`.
 Duas compilações do mesmo código produziram os mesmos hashes para ZIP e
@@ -40,8 +40,8 @@ com os pré-requisitos do teste nativo.
 No KWin Wayland isolado, desativar e reativar a segunda saída virtual a
 150% preservou o processo, a escala, os painéis e a ordem dos widgets.
 Os dois ciclos de composição e restauração passaram. O ambiente usou um
-substituto de `systemctl`. As amostras curtas de CPU e memória medem o
-shell inteiro e ainda não definem o orçamento da dock.
+substituto de `systemctl`. As amostras curtas do ciclo cobrem o shell
+inteiro. A [comparação em repouso](#consumo-em-repouso) usa sessões separadas.
 
 Os testes da aparência cobrem Tab, Shift+Tab, Enter e Escape. O catálogo
 expõe os cinco nomes à tecnologia assistiva. As capturas mostram o foco
@@ -89,19 +89,96 @@ diretas ao UPower real. A desativação limpou a leitura. O componente rodou
 fora da tela, em perfil descartável. Faltam transições de energia e a
 apresentação na dock em uso.
 
+## Piloto e candidata em 27/12/2026
+
+**Beta 0.3.0.** Houve confirmação de uso diário de 20 a 26 de dezembro, sem
+falhas percebidas. O relato incluiu duas telas, teclado, troca de perfil,
+Spotify, Steam, calendário e projetos. O contador de reinicializações
+automáticas do shell estava zerado nas amostras. Das 320 coletas nesses
+sete dias, 319 têm CPU e memória. Houve uma lacuna de quase sete horas
+no primeiro dia. As 20 coletas de 27/12 ficaram fora do piloto. A coleta
+foi encerrada nesse dia. O aceite se baseia no relato de uso. As amostras
+não permitem excluir falhas entre leituras.
+
+**Candidata 0.4.0.** Uma compilação de `d7afb34` reproduziu o applet usado
+na VM e o ZIP de desenvolvimento validado no PR 188. A instalação local
+conferiu todos os 133 arquivos antes e depois da atualização, guardou
+a versão anterior e verificou a cópia para reversão. O Plasma 6.8.4 voltou
+a registrar a dock após reiniciar o shell. A configuração do applet foi
+preservada. Na sessão real foram confirmados os ícones, os perfis e
+o cancelamento da prévia com Esc. Esse é um teste curto da candidata.
+
+Em uma sessão isolada, repetimos os dois ciclos de painéis com restauração
+e a desconexão e reconexão da saída virtual. O teste de notificações voltou
+a passar por inibição, substituição, empilhamento, fechamento, expiração e
+retorno ao apresentador do KDE. Os limites dos ensaios de 20/12 permanecem.
+
+Em um ensaio adicional sem rede, três sessões com KWin Wayland, Plasma
+6.8.4 e D-Bus novos compartilharam apenas o ambiente descartável. A primeira
+instalou a 0.3.0 e gravou perfis sintéticos com o perfil de trabalho ativo,
+873 segundos de Pomodoro em pausa e sete ciclos concluídos. A segunda
+atualizou para a 0.4.0. A terceira reverteu para a 0.3.0. Em cada etapa
+conferimos o pacote instalado byte a byte e lemos pelo Plasma a configuração
+da mesma instância da dock na segunda saída virtual. Os perfis, o tempo
+restante e a contagem foram preservados. O ensaio usou pacotes locais e
+uma resposta simulada de disponibilidade da atualização. Não passou pelo
+gerenciador de login nem exercitou um cronômetro em andamento.
+
+A partir de um checkout limpo de `708cd56`, duas compilações produziram o mesmo
+ZIP com o guia de contribuição e os mesmos bytes do applet instalado.
+Passaram 64 testes no ZIP extraído. O ensaio de autoria com um tema
+sintético também funcionou sem rede em uma cópia isolada do kit.
+
+### Aparência em Wayland
+
+Execute `bash tests/native/run_layout_cycle.sh --appearance` no checkout.
+O teste executa os seis casos de aparência em cada combinação de Fusion
+e estilo KDE com escala de 100% e 150% em uma saída virtual. Ele confere
+a escala efetiva da janela Qt depois de sua exposição. Passaram as 24
+execuções, incluindo navegação e foco, importação, prévia, aplicação,
+reabertura, reversão e compatibilidade com o perfil da beta.
+As janelas usam o compositor real com perfis sintéticos. Esse ensaio
+não cobre leitura por tecnologia assistiva nem monitor físico.
+
+### Consumo em repouso
+
+Execute `bash tests/native/run_layout_cycle.sh --idle` em Linux com
+KWin, Plasma 6.8.4, KScreen, Python 3, bubblewrap e acesso ao nó de
+renderização do teste. O ensaio usa
+duas saídas virtuais, uma delas a 150%, e renderização Qt Quick por
+software. Em cada par, A conserva o painel padrão e B acrescenta
+um segundo painel com uma única dock. A sequência AB, BA, AB usa
+processos novos do shell e confere o inventário a cada leitura.
+Após a estabilização, cada medição cobre 20 segundos de atividade do
+plasmashell e uma leitura de memória proporcional (PSS) ao final.
+
+Os nove pares em três rodadas deram uma diferença mediana de **0,25
+ponto percentual de um núcleo e 55,2 MiB de PSS**. Isso inclui o segundo
+painel. Os pares variaram entre 0,15 e 0,40 ponto e entre 53,3 e 60,0 MiB.
+Não se pode atribuir todo o custo ao applet nem extrapolá-lo para outra GPU.
+
+O ensaio avisa quando a mediana dos três pares ultrapassa 0,30 ponto
+de CPU ou 65 MiB. São referências locais para investigar regressões,
+baseadas na primeira rodada com margem de 0,05 ponto e 5 MiB sobre o
+maior par. A primeira rodada mediu 0,20 ponto e 55,2 MiB. A segunda
+mediu 0,35 ponto e 55,2 MiB, acionando o aviso de CPU na mesma revisão.
+Na terceira, sem outras suítes de teste em paralelo, a diferença foi de
+0,25 ponto e 55,0 MiB. A causa da variação continua em aberto. O aviso
+é um sinal para repetir e investigar a medição antes de fixar um orçamento.
+
 ## Evidências ainda necessárias
 
-Os [critérios da 1.0](../../ROADMAP.md#10--critérios-de-conclusão) continuam
-abertos. Para cada dia de uso, registrar a versão, se houve uso efetivo,
-cliques sem resposta, popups que falharam, avisos duplicados, quedas e
-alterações de configuração. Registrar o passo de reprodução sem conteúdo
-pessoal. Separar medições por versão e comparar o consumo em repouso em
-condições equivalentes. Uma amostra de um processo ativo não comprova uso.
+Os [critérios da 1.0](../../ROADMAP.md#10--critérios-de-conclusão)
+permanecem separados por versão. A participação externa requer um
+[tema criado pelo guia](../../themes/community/README.md), uma contribuição
+real, reprodução independente, revisão e crédito. A validação local com
+dados sintéticos não encerra essa etapa.
 
-Ainda são necessários sete dias de uso diário sem bloqueio ou perda de
-configuração, testes físicos de duas telas e acessibilidade, sessões
-gráficas com e sem os componentes opcionais, foco e atalho do launcher,
-notificações prolongadas e integrações reais de mídia, bateria, Steam,
-calendário e projetos. A criação de um tema pelo guia e o ciclo de
-contribuição dependem de participação externa. O escopo distribuído
-continua limitado à dock e às ferramentas do ZIP.
+Para a candidata, ainda faltam o ciclo completo de login gráfico após a
+atualização, a persistência de atalhos, áreas de trabalho e Pomodoro ativo, a
+troca física de telas, a leitura assistida em Wayland e as integrações
+com dados reais e serviços indisponíveis. Permanecem em aberto o uso
+prolongado de notificações, os testes com módulos opcionais desligados e
+o atalho e o foco do launcher com teclado físico.
+A barra, o launcher e a composição continuam experimentais. A distribuição
+pública permanece na beta da dock e das ferramentas do ZIP.

@@ -1,5 +1,8 @@
 # Roadmap do Orla Desktop
 
+**27/12/2026 · [Resultado do piloto e validação da candidata](docs/validation/stable-qualification.md#piloto-e-candidata-em-27122026).**
+Sete dias de uso da 0.3.0 foram confirmados sem falhas percebidas. Na 0.4.0, a atualização local e a prévia de aparência passaram. A [criação de um tema e a contribuição externa](themes/community/README.md) continuam necessárias para a 1.0.
+
 **20/12/2026 · [Qualificação da 0.4.0 em desenvolvimento](docs/validation/stable-qualification.md).**
 O ensaio de recuperação e a reconexão de uma tela virtual passaram. A versão pública continua na beta 0.3.0. Os critérios da 1.0 seguem em aberto.
 
@@ -577,7 +580,8 @@ Contribuições ao núcleo seguem MIT; um addon distribuído separadamente decla
 - [ ] Spotify, bateria, Steam, calendário e projetos próprios testados com dados reais e estados indisponíveis.
 - [ ] Ações de menus/status/controles funcionam com teclado e mouse; escala, overflow e dois monitores não escondem controles essenciais.
 - [ ] Política de notificações qualificada; limitação global restante identificada na release, caso N3 seja adiado.
-- [ ] Piloto de sete dias de uso diário com Caio: registrar popups que falham, cliques sem resposta, perda de configuração, duplicação de avisos e consumo em repouso. Critério proposto: zero falhas que bloqueiem o uso ou percam configuração. Medir consumo antes/depois para fixar o orçamento, sem inventar um valor inicial.
+- [x] **Piloto de sete dias da beta 0.3.0.** Uso diário confirmado de 20 a 26/12, sem bloqueios, perda de configuração, cliques sem resposta, popups que falharam ou avisos duplicados relatados. Ver [escopo e limites](docs/validation/stable-qualification.md#piloto-e-candidata-em-27122026).
+- [ ] Fixar o orçamento de repouso a partir de medições com e sem a dock. A [comparação da candidata 0.4.0](docs/validation/stable-qualification.md#consumo-em-repouso) tem referências provisórias e um aviso de CPU a avaliar.
 - [ ] UX0–UX3 qualificados nas superfícies entregues; presets reversíveis, acessibilidade e galeria de estados conferidas nas escalas anunciadas.
 - [ ] Formato de temas/presets estável e versionado; autoria/licença, validação, instalação/remoção e rollback; pessoa externa consegue criar um tema pelo guia.
 - [ ] DX portátil reproduzível, limites nativos explícitos, exemplos sem conta/API paga e contribuição externa exercitada.

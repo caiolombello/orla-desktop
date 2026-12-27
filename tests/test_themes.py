@@ -120,6 +120,29 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(len(outputs), 2)
             self.assertEqual({themes.load_theme(path)["name"] for path in outputs}, {"Essencial", "Maré"})
 
+    def test_community_submissions_are_reproducible_v1_data(self):
+        root = Path(__file__).resolve().parents[1] / "themes"
+        folder = root / "community"
+        self.assertTrue((folder / "README.md").is_file())
+        used = {themes.load_theme(p)["id"] for p in (root / "examples").glob("*.json")}
+        with tempfile.TemporaryDirectory() as temporary:
+            for source in sorted(folder.iterdir()):
+                with self.subTest(source=source.name):
+                    self.assertFalse(source.is_symlink())
+                    if source.name == "README.md":
+                        continue
+                    self.assertEqual(source.suffix, ".json")
+                    theme = themes.load_theme(source)
+                    self.assertEqual(source.stem, theme["id"])
+                    self.assertNotIn(theme["id"], used)
+                    used.add(theme["id"])
+                    self.assertEqual(theme["formatVersion"], "1.0")
+                    self.assertEqual(theme["license"], "MIT")
+                    first = themes.pack_theme(source, Path(temporary) / "first")
+                    second = themes.pack_theme(first, Path(temporary) / "second")
+                    self.assertEqual(first.read_bytes(), second.read_bytes())
+                    self.assertEqual(theme, themes.load_theme(second))
+
     def test_invalid_data_cannot_smuggle_code_assets_or_paths(self):
         for key, value, code in (
             ("id", "../../escape", "format"),
