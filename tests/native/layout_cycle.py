@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -58,7 +59,7 @@ class Shell:
         assert code in (0, -15), code
         self.process = None
 
-    def sample(self, label):
+    def sample(self, label, duration=8):
         proc = Path("/proc") / str(self.process.pid)
 
         def ticks():
@@ -68,12 +69,13 @@ class Shell:
         time.sleep(3)
         initial = ticks()
         start = time.monotonic()
-        time.sleep(8)
+        time.sleep(duration)
         usage = (ticks() - initial) / os.sysconf("SC_CLK_TCK") / (time.monotonic() - start)
         memory = (proc / "smaps_rollup").read_text().splitlines()
         pss = next(int(line.split()[1]) for line in memory if line.startswith("Pss:"))
         assert self.runtime._bus_pid() == self.process.pid
         print(label, "plasmashell: CPU %.2f%% of one core, PSS %.1f MiB" % (usage * 100, pss / 1024))
+        return usage * 100, pss / 1024
 
     def command(self, argv, **kwargs):
         if Path(argv[0]).name != "systemctl":
@@ -93,14 +95,68 @@ class Shell:
         return subprocess.CompletedProcess(argv, 0, "\n".join(f"{k}={v}" for k, v in status.items()), "")
 
 
+def compare_idle(shell):
+    """Alternate paired fresh shells. Only the second panel differs between runs."""
+    runtime = shell.runtime
+    baseline = None
+    samples = {False: [], True: []}
+    previous = False
+    for dock in (False, True, True, False, False, True):
+        shell.start(fixture=True)
+        inventory = runtime.inspect("Virtual-0")
+        if baseline is None:
+            baseline = inventory
+            assert len(baseline["panels"]) == 1 and baseline["screenIds"] == [0, 1]
+        if previous != dock:
+            if dock:
+                runtime._script("var p=new Panel; p.screen=screenForConnector('Virtual-1'); p.location='bottom';"
+                                "p.height=88; var w=p.addWidget('org.caiodock.dock'); print(JSON.stringify({dock:w.id}));")
+            else:
+                target = next(panel for panel in inventory["panels"] if panel["screen"] == 1)
+                assert [w["type"] for w in target["widgets"]] == ["org.caiodock.dock"]
+                runtime._script("panelById(" + str(target["id"]) + ").remove(); print(JSON.stringify({ok:true}));")
+            time.sleep(2)
+            shell.stop()
+            shell.start(fixture=True)
+        inventory = runtime.inspect("Virtual-0")
+        assert all(p in inventory["panels"] for p in baseline["panels"])
+        assert len(inventory["panels"]) == 1 + int(dock)
+        if dock:
+            secondary = next(panel for panel in inventory["panels"] if panel["screen"] == 1)
+            assert [w["type"] for w in secondary["widgets"]] == ["org.caiodock.dock"]
+        time.sleep(5)
+        samples[dock].append(shell.sample("with dock" if dock else "baseline", duration=20))
+        assert runtime.inspect("Virtual-0") == inventory
+        shell.stop()
+        previous = dock
+    pairs = [[b - a for a, b in zip(base, dock)] for base, dock in zip(samples[False], samples[True])]
+    cpu, memory = (statistics.median(series) for series in zip(*pairs))
+    print(json.dumps({"baseline": samples[False], "withDock": samples[True],
+                      "pairedMedianDelta": [cpu, memory]}))
+    # A local regression signal, not a portable hardware requirement.
+    if cpu > 0.30 or memory > 65:
+        print("Review idle cost against the reference in docs/validation/stable-qualification.md")
+
+
 def run(shell):
     runtime = shell.runtime
-    compositor = shell.spawn("kwin_wayland", "--virtual", "--width", "1440", "--height", "900",
-                             "--output-count", "2", "--socket", "wayland-test")
+    appearance = sys.argv[1:] == ["--appearance"]
+    width, height, count = ("1920", "1080", "1") if appearance else ("1440", "900", "2")
+    compositor = shell.spawn("kwin_wayland", "--virtual", "--width", width, "--height", height,
+                             "--output-count", count, "--socket", "wayland-test")
     wait_for(lambda: Path("/run/orla/wayland-test").is_socket())
     time.sleep(0.7)
     if compositor.poll() is not None or "Found no render device" in Path(shell.log.name).read_text(errors="replace"):
         raise RuntimeError("KWin needs a working render node")
+    if appearance:
+        for scale in ("1", "1.5"):
+            subprocess.run(["kscreen-doctor", "output.Virtual-0.scale." + scale], check=True, timeout=10)
+            for style in ("Fusion", "org.kde.desktop"):
+                print("Appearance", style, scale)
+                subprocess.run([sys.executable, "-B", "tests/native/appearance_cycle.py", scale],
+                               env=dict(os.environ, QT_QUICK_CONTROLS_STYLE=style), check=True, timeout=45)
+        assert compositor.poll() is None
+        return
     shell.spawn("/usr/libexec/kactivitymanagerd")
     subprocess.run(["gdbus", "wait", "--session", "--timeout", "10", "org.kde.ActivityManager"], check=True)
     subprocess.run(["kscreen-doctor", "output.Virtual-1.scale.1.5", "output.Virtual-1.position.1440,0"], check=True)
@@ -116,6 +172,10 @@ def run(shell):
     print("Plasma", runtime.preflight())
     store = layout.FileStore(Path(os.environ["XDG_CONFIG_HOME"]), Path(os.environ["XDG_STATE_HOME"]) / "orla/layouts")
     shell.stop()
+    if sys.argv[1:] == ["--idle"]:
+        compare_idle(shell)
+        assert caiodock.uninstall() and compositor.poll() is None
+        return
     shell.start(fixture=True)
     shell.sample("default panels")
     runtime._script("var p=new Panel; p.screen=screenForConnector('Virtual-1'); p.location='bottom';"
